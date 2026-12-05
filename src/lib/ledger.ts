@@ -1,4 +1,4 @@
-import { allChoices, isTeam } from "@/lib/collections";
+import { allChoices, choiceLabel, getCollection, isTeam } from "@/lib/collections";
 import type { LedgerRecord, Project } from "@/lib/types";
 
 export interface LedgerInput {
@@ -128,6 +128,46 @@ export function balanceDue(bill: Record<string, unknown>): number {
   if (bill.paymentStatus === "due") return total;
   if (bill.paymentStatus === "partial") return Math.max(0, Math.round((total - (Number(bill.paidAmount) || 0)) * 100) / 100);
   return 0;
+}
+
+export interface UnpaidBill {
+  id: string;
+  collection: "materials" | "transport";
+  /** What the bill is for, e.g. "Cement" or "JCB" (or the name typed for "Other"). */
+  title: string;
+  /** Who it's from, when recorded (transport company); otherwise the quantity line, e.g. "120 Bag". */
+  detail: string;
+  date: string;
+  status: "due" | "partial";
+  total: number;
+  paid: number;
+  balance: number;
+}
+
+/** Every material and transport bill with money still owed, oldest first, with what's left to pay on each. */
+export function unpaidBills(materials: LedgerRecord[], transport: LedgerRecord[]): UnpaidBill[] {
+  const rows = (collection: "materials" | "transport", records: LedgerRecord[]): UnpaidBill[] => {
+    const def = getCollection(collection);
+    const titleField = def.fields.find((f) => f.name === def.titleField)!;
+    const unitField = def.fields.find((f) => f.name === "unit");
+    return records
+      .filter((r) => balanceDue(r) > 0)
+      .map((r) => ({
+        id: r.id,
+        collection,
+        title: choiceLabel(def, titleField, r),
+        detail:
+          collection === "transport"
+            ? String(r.transportName ?? "")
+            : [r.quantity, unitField ? choiceLabel(def, unitField, r) : ""].filter((v) => v !== undefined && v !== "").join(" "),
+        date: String(r.date ?? ""),
+        status: r.paymentStatus === "partial" ? "partial" : "due",
+        total: Number(r.amount) || 0,
+        paid: r.paymentStatus === "partial" ? Number(r.paidAmount) || 0 : 0,
+        balance: balanceDue(r),
+      }));
+  };
+  return [...rows("materials", materials), ...rows("transport", transport)].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** Bills (materials or transport) with money still owed ("Due" or "Part paid"): how much in total, and on how many bills. */

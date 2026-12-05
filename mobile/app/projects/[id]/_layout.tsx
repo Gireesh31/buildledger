@@ -46,12 +46,16 @@ export default function ProjectTabs() {
         animation: "shift",
         headerLeft: () => {
           const fromMore = MORE_SCREENS.includes(route.name);
+          // Dues is opened from the Overview tiles, so its back arrow returns there.
+          const fromOverview = route.name === "dues";
           return (
             <Pressable
-              onPress={() => (fromMore ? navigation.navigate("more") : router.canGoBack() ? router.dismissTo("/") : router.replace("/"))}
+              onPress={() =>
+                fromOverview ? navigation.navigate("index") : fromMore ? navigation.navigate("more") : router.canGoBack() ? router.dismissTo("/") : router.replace("/")
+              }
               hitSlop={10}
               style={{ paddingHorizontal: 14 }}
-              accessibilityLabel={fromMore ? "Back to More" : "Back to projects"}
+              accessibilityLabel={fromOverview ? "Back to Overview" : fromMore ? "Back to More" : "Back to projects"}
             >
               <ArrowLeft size={22} color="#fff" />
             </Pressable>
@@ -71,6 +75,8 @@ export default function ProjectTabs() {
       <Tabs.Screen name="files" options={{ ...HIDDEN, headerTitle: title("Bills & photos") }} />
       <Tabs.Screen name="team" options={{ ...HIDDEN, headerTitle: title("Team") }} />
       <Tabs.Screen name="settings" options={{ ...HIDDEN, headerTitle: title("Settings") }} />
+      {/* Opened from the Overview's "Owed to workers" and "Unpaid bills" tiles. */}
+      <Tabs.Screen name="dues" options={{ ...HIDDEN, headerTitle: title("Dues") }} />
     </Tabs>
     </ProjectIdContext.Provider>
   );

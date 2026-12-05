@@ -1,4 +1,5 @@
-import type { LucideIcon } from "lucide-react";
+import { ArrowRight, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { DiggerIllustration } from "./DiggerIllustration";
 
@@ -65,6 +66,7 @@ export function StatTile({
   icon,
   accent = "orange",
   index = 0,
+  href,
 }: {
   label: string;
   value: string;
@@ -74,9 +76,11 @@ export function StatTile({
   accent?: Accent;
   /** Position in a row, for a staggered entrance. */
   index?: number;
+  /** Makes the whole tile a link to the list behind the number (e.g. the unpaid bills). */
+  href?: string;
 }) {
-  return (
-    <div className="animate-fade-up lift relative overflow-hidden rounded-xl border border-foreground/[0.07] bg-surface p-4 shadow-sm" style={stagger(index)}>
+  const body = (
+    <>
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs font-medium text-foreground/60">{label}</p>
         {icon && <IconChip icon={icon} accent={accent} size="sm" />}
@@ -85,6 +89,21 @@ export function StatTile({
       {hint && (
         <div className={`mt-1 text-xs ${tone === "critical" ? "text-critical" : tone === "good" ? "text-good" : "text-foreground/60"}`}>{hint}</div>
       )}
+      {href && (
+        <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand">
+          View list <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </span>
+      )}
+    </>
+  );
+  const className = "animate-fade-up lift relative overflow-hidden rounded-xl border border-foreground/[0.07] bg-surface p-4 shadow-sm";
+  return href ? (
+    <Link href={href} className={`${className} block focus-visible:outline-2 focus-visible:outline-brand`} style={stagger(index)}>
+      {body}
+    </Link>
+  ) : (
+    <div className={className} style={stagger(index)}>
+      {body}
     </div>
   );
 }

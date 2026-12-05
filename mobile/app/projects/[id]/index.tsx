@@ -1,3 +1,4 @@
+import { useNavigation } from "expo-router";
 import { View } from "react-native";
 import { Text } from "../../../src/text";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
@@ -10,6 +11,8 @@ import { Card, Empty, Loading, Message, Screen, StatTile, TileGrid } from "../..
 /** Project overview: the same totals as the website (shared ledger code). */
 export default function Overview() {
   const id = useProjectId();
+  // The "Owed to workers" and "Unpaid bills" tiles open the Dues screen on that list.
+  const navigation = useNavigation<{ navigate: (screen: string, params?: { show: string }) => void }>();
   const { data, error, refreshing, onRefresh } = useLoad(async () => {
     const [project, records] = await Promise.all([loadProject(id), loadCollections(id, LEDGER_COLLECTIONS)]);
     return { project, records, ledger: computeLedger({ project, ...records }) };
@@ -40,8 +43,19 @@ export default function Overview() {
         <StatTile label="Labour" value={formatINR(ledger.labourCost)} />
         <StatTile label="Transport" value={formatINR(ledger.transportTotal)} />
         <StatTile label="Cost per sq ft" value={ledger.costPerSqft !== null ? formatINR(ledger.costPerSqft) : "—"} />
-        <StatTile label="Owed to workers" value={formatINR(ledger.workerDueTotal)} critical={ledger.workerDueTotal > 0} />
-        <StatTile label="Unpaid bills" value={formatINR(bills.amount)} hint={`${bills.count} bill${bills.count === 1 ? "" : "s"}`} critical={bills.amount > 0} />
+        <StatTile
+          label="Owed to workers"
+          value={formatINR(ledger.workerDueTotal)}
+          critical={ledger.workerDueTotal > 0}
+          onPress={() => navigation.navigate("dues", { show: "workers" })}
+        />
+        <StatTile
+          label="Unpaid bills"
+          value={formatINR(bills.amount)}
+          hint={`${bills.count} bill${bills.count === 1 ? "" : "s"}`}
+          critical={bills.amount > 0}
+          onPress={() => navigation.navigate("dues", { show: "bills" })}
+        />
       </TileGrid>
 
       <Card title="Project details">

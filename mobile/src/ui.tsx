@@ -206,15 +206,24 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
   );
 }
 
-export function StatTile({ label, value, hint, critical }: { label: string; value: string; hint?: string; critical?: boolean }) {
-  return (
-    <View style={styles.tile}>
+/** A number tile; with onPress the whole tile opens the list behind the number (e.g. the unpaid bills). */
+export function StatTile({ label, value, hint, critical, onPress }: { label: string; value: string; hint?: string; critical?: boolean; onPress?: () => void }) {
+  const body = (
+    <>
       <Text style={styles.tileLabel}>{label}</Text>
       <Text style={[styles.tileValue, critical && { color: colors.critical }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
       {hint ? <Text style={[styles.tileHint, critical && { color: colors.critical }]}>{hint}</Text> : null}
-    </View>
+      {onPress ? <Text style={{ marginTop: 4, fontSize: 12.5, fontWeight: "700", color: colors.brand }}>View list →</Text> : null}
+    </>
+  );
+  return onPress ? (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}. View list`} style={({ pressed }) => [styles.tile, pressed && { opacity: 0.75 }]}>
+      {body}
+    </Pressable>
+  ) : (
+    <View style={styles.tile}>{body}</View>
   );
 }
 
@@ -360,7 +369,7 @@ export const styles = StyleSheet.create({
     gap: 6,
     boxShadow: shadow.card,
   },
-  tileLabel: { fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono, letterSpacing: 0.8, textTransform: "uppercase" },
+  tileLabel: { fontSize: 12.5, color: colors.muted, fontFamily: fonts.semibold },
   tileValue: { fontSize: 25, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] },
   tileHint: { fontSize: 12, color: colors.muted },
   empty: { borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.border, borderRadius: radius.lg, padding: 24, backgroundColor: "rgba(255,255,255,0.55)" },
