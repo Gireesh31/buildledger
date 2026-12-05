@@ -18,9 +18,15 @@ import { db, iso, isUuid, must } from "./supabase";
 const TTL_MS = 10_000;
 let cached: { config: AppConfig; at: number } | undefined;
 
+/**
+ * Time on a stopwatch (milliseconds since this server started), only for the cache age above. Next.js
+ * doesn't allow the wall clock (Date.now) while it pre-renders a page, but a timing clock is fine.
+ */
+const elapsed = () => performance.now();
+
 /** The admin's settings, applied to this server so validation and pages use them. */
 export async function loadAppConfig(): Promise<AppConfig> {
-  if (!cached || Date.now() - cached.at > TTL_MS) {
+  if (!cached || elapsed() - cached.at > TTL_MS) {
     const rows = must(await (await db()).from("app_settings").select("key, value")) as { key: string; value: unknown }[];
     const get = (key: string) => rows.find((r) => r.key === key)?.value;
     cached = {
@@ -28,7 +34,7 @@ export async function loadAppConfig(): Promise<AppConfig> {
         forms: (get("forms") as FormConfig | undefined) ?? {},
         features: { ...defaultAppConfig.features, ...((get("features") as Partial<Features> | undefined) ?? {}) },
       },
-      at: Date.now(),
+      at: elapsed(),
     };
   }
   applyAppConfig(cached.config);
