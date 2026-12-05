@@ -1,4 +1,5 @@
-import { computeField, getCollection, isFieldVisible, type CollectionName, type FieldDef } from "@/lib/collections";
+import { computeField, getCollection, isFieldInForm, paymentsTotal, type CollectionName, type FieldDef, type Payment } from "@/lib/collections";
+import { formatINR } from "@/lib/format";
 import type { InviteRole, Project, ProjectStatus, ProjectType } from "@/lib/types";
 import { readNumber } from "@/lib/spoken-number";
 
@@ -140,7 +141,7 @@ export async function parseRecord(
 
   const fields = getCollection(collection).fields;
   for (const field of fields) {
-    if (field.computed || !isFieldVisible(field, input)) continue;
+    if (!isFieldInForm(field, input)) continue;
     const raw = input[field.name];
     const empty = raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "");
     if (empty) {
@@ -148,7 +149,11 @@ export async function parseRecord(
       continue;
     }
     const result = await parseFieldValue(field, raw, refExists);
-    if (result === null) return { ok: false, error: `Invalid ${field.label.toLowerCase()}.` };
+    // Payment rows with nothing filled in: no payments (part paid then asks for the amount below).
+    if (result === "" && field.kind === "payments") continue;
+    if (result === null) {
+      return { ok: false, error: field.kind === "payments" ? "Enter an amount and a date for each payment." : `Invalid ${field.label.toLowerCase()}.` };
+    }
     values[field.name] = result;
   }
 
@@ -158,16 +163,64 @@ export async function parseRecord(
     values[field.name] = computeField(getCollection(collection), field, values);
   }
 
-  // Part paid: something was paid, but less than the total (the rest is the balance due).
-  // Bills keep it in paidAmount; workers and teams in amountPaid (a worker's total depends on attendance, so it's only checked for teams).
+  // Part paid: the amount paid is the total of the dated payment rows (bills keep it in paidAmount,
+  // workers and teams in amountPaid), so reports and dues keep working from that one number.
   if (values.paymentStatus === "partial") {
+    const total = fields.find((f) => f.fromPayments);
+    if (total && typeof values.payments === "string") values[total.name] = paymentsTotal(JSON.parse(values.payments) as Payment[]);
+  }
+
+  // Part paid: something was paid. When the payments reach the total (the last one paid the rest), the entry
+  // becomes Paid and keeps its payment history; more than the total is a mistake.
+  // A worker's total depends on attendance, so it's only checked for teams.
+  if (values.paymentStatus === "partial") {
+    const paidField = fields.find((f) => f.fromPayments);
     const paid = Number(values.paidAmount ?? values.amountPaid) || 0;
     if (paid <= 0) return { ok: false, error: "Enter the amount paid." };
-    if (typeof values.amount === "number" && paid >= values.amount) {
-      return { ok: false, error: "Amount paid must be less than the total. Choose “Paid” if it's fully paid." };
+    if (typeof values.amount === "number") {
+      const total = Math.round(values.amount * 100) / 100;
+      const paidRounded = Math.round(paid * 100) / 100;
+      if (paidRounded > total) {
+        return { ok: false, error: `The payments add up to ${formatINR(paidRounded)}, more than the total of ${formatINR(total)}.` };
+      }
+      if (paidRounded === total) {
+        values.paymentStatus = "paid";
+        // A paid bill has no "amount paid" of its own (workers keep theirs: it's shown for every status).
+        if (paidField?.name === "paidAmount") delete values.paidAmount;
+      }
     }
   }
   return { ok: true, values };
+}
+
+/**
+ * Part payments from the form: a list (or its JSON text) of { amount, date }. Rows with no amount are dropped
+ * (the form's new row starts with today's date); a bad amount or a missing or bad date makes the list invalid.
+ * Stored as JSON text, oldest first, at most 100 rows.
+ */
+function parsePaymentRows(raw: unknown): string | null {
+  let list: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(list)) return null;
+  if (list.length > 100) return null;
+  const rows: Payment[] = [];
+  for (const item of list) {
+    if (typeof item !== "object" || item === null) return null;
+    const { amount: rawAmount, date } = item as Record<string, unknown>;
+    if (rawAmount === undefined || rawAmount === null || String(rawAmount).trim() === "") continue;
+    const amount = parseAmount(rawAmount);
+    if (amount === null || amount <= 0 || typeof date !== "string" || !isValidDate(date)) return null;
+    rows.push({ amount, date });
+  }
+  if (rows.length === 0) return "";
+  rows.sort((a, b) => a.date.localeCompare(b.date));
+  return JSON.stringify(rows);
 }
 
 async function parseFieldValue(
@@ -189,6 +242,8 @@ async function parseFieldValue(
       return typeof raw === "string" && field.ref && (await refExists(field.ref, raw)) ? raw : null;
     case "phone":
       return typeof raw === "string" && /^[+\d][\d\s-]{5,19}$/.test(raw.trim()) ? raw.trim() : null;
+    case "payments":
+      return parsePaymentRows(raw);
     case "textarea":
       return typeof raw === "string" && raw.length <= 2000 ? raw.trim() : null;
     default:

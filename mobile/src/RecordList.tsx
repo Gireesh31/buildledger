@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Alert, View } from "react-native";
 import { Text } from "./text";
 import type { CatalogName } from "@/lib/catalogs";
-import { choiceLabel, getCollection, isFieldVisible, type CollectionName, type FieldDef } from "@/lib/collections";
+import { choiceLabel, getCollection, isFieldVisible, paymentsText, type CollectionName, type FieldDef } from "@/lib/collections";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
 import type { LedgerRecord } from "@/lib/types";
 import { api, errorMessage } from "./api";
@@ -42,6 +42,7 @@ export function RecordList({
     if (field.kind === "money") return formatINR(Number(value), true);
     if (field.kind === "number") return formatNumber(Number(value));
     if (field.kind === "date") return formatDate(String(value));
+    if (field.kind === "payments") return paymentsText(value, (n) => formatINR(n), formatDate);
     if (field.kind === "select" || field.kind === "radio") return choiceLabel(def, field, record);
     return String(value);
   };
@@ -137,7 +138,7 @@ export function RecordList({
 
             <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 8 }}>
               {details.map((field) => (
-                <View key={field.name} style={{ width: field.kind === "textarea" ? "100%" : "50%", paddingRight: 8 }}>
+                <View key={field.name} style={{ width: field.kind === "textarea" || field.kind === "payments" ? "100%" : "50%", paddingRight: 8 }}>
                   <Text style={{ fontSize: 11, color: colors.muted }}>{field.label}</Text>
                   <Text style={{ fontSize: 14, color: colors.text }}>{display(field, record)}</Text>
                 </View>

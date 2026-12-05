@@ -18,20 +18,38 @@ export function DateInput({ value, onChange }: { value: string; onChange: (value
     <>
       <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={[styles.inputBox, { paddingHorizontal: 12, paddingVertical: 11, gap: 8 }]}>
         <Calendar size={17} color={colors.brand} />
-        <Text style={{ fontSize: 15, color: value ? colors.text : colors.faint, flex: 1 }}>{value ? formatDate(value) : "Pick a date"}</Text>
+        <Text numberOfLines={1} style={{ fontSize: 15, color: value ? colors.text : colors.faint, flex: 1 }}>{value ? formatDate(value) : "Pick a date"}</Text>
       </Pressable>
-      {open && (
+      {open && Platform.OS !== "ios" ? (
+        // Android shows its own calendar dialog.
         <DateTimePicker
           value={date}
           mode="date"
-          display={Platform.OS === "ios" ? "inline" : "default"}
+          display="default"
           onChange={(event, picked) => {
-            // Android shows a dialog and iOS an inline calendar; either way, one pick closes it.
             setOpen(false);
             if (event.type === "set" && picked) onChange(toISO(picked));
           }}
         />
-      )}
+      ) : null}
+      {Platform.OS === "ios" ? (
+        // iOS: the calendar opens in a sheet at full width, so it fits even when the box is half width.
+        <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+          <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)" }} onPress={() => setOpen(false)} />
+          <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: 12, paddingBottom: 32 }}>
+            <DateTimePicker
+              value={date}
+              mode="date"
+              display="inline"
+              accentColor={colors.brand}
+              onChange={(event, picked) => {
+                setOpen(false);
+                if (event.type === "set" && picked) onChange(toISO(picked));
+              }}
+            />
+          </View>
+        </Modal>
+      ) : null}
     </>
   );
 }

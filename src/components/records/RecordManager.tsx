@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { PaymentStatusBadge } from "@/components/ui/PaymentStatusBadge";
 import { buttonClass, EmptyState, inputClass } from "@/components/ui/primitives";
-import { choiceLabel, getCollection, type CollectionName, type FieldDef, type Option } from "@/lib/collections";
+import { paymentsText, choiceLabel, getCollection, type CollectionName, type FieldDef, type Option } from "@/lib/collections";
 import type { CatalogName } from "@/lib/catalogs";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
 import type { Attachment, AttachmentKind, LedgerRecord } from "@/lib/types";
@@ -95,6 +95,8 @@ export function RecordManager({
         return formatNumber(Number(value));
       case "date":
         return formatDate(String(value));
+      case "payments":
+        return paymentsText(value, (n) => formatINR(n), formatDate);
       case "select":
       case "radio":
         return choiceLabel(def, field, record);
@@ -276,9 +278,9 @@ export function RecordManager({
                 {detailFields.length > 0 && (
                   <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                     {detailFields.map((field) => (
-                      <div key={field.name} className={`min-w-0 ${field.kind === "textarea" ? "col-span-2" : ""}`}>
+                      <div key={field.name} className={`min-w-0 ${field.kind === "textarea" || field.kind === "payments" ? "col-span-2" : ""}`}>
                         <dt className="text-xs text-foreground/50">{field.label}</dt>
-                        <dd className={`break-words ${field.kind === "textarea" ? "whitespace-pre-line" : ""} ${field.kind === "money" || field.kind === "number" ? "tabular-nums" : ""}`}>
+                        <dd className={`break-words ${field.kind === "textarea" || field.kind === "payments" ? "whitespace-pre-line" : ""} ${field.kind === "money" || field.kind === "number" ? "tabular-nums" : ""}`}>
                           {display(field, record)}
                         </dd>
                       </div>
@@ -359,7 +361,7 @@ export function RecordManager({
                     <td
                       key={field.name}
                       className={`px-3 py-2 ${field.kind === "money" || field.kind === "number" ? "text-right tabular-nums" : ""} ${
-                        field.kind === "textarea" ? "max-w-xs whitespace-pre-line" : field.kind === "date" ? "whitespace-nowrap" : ""
+                        field.kind === "textarea" ? "max-w-xs whitespace-pre-line" : field.kind === "payments" ? "min-w-72 whitespace-pre-line" : field.kind === "date" ? "whitespace-nowrap" : ""
                       }`}
                     >
                       {field.name === "paymentStatus" && record.paymentStatus ? (

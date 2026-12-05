@@ -4,7 +4,18 @@ import { Banknote, CalendarClock, CircleAlert, CircleCheck, FileText, IndianRupe
 import { useState, type FormEvent } from "react";
 import { FormMessage, sendJson } from "@/components/auth/form";
 import { buttonClass, inputClass } from "@/components/ui/primitives";
-import { computeField, getCollection, isFieldVisible, type CollectionName, type FieldDef, type Option } from "@/lib/collections";
+import {
+  computeField,
+  getCollection,
+  isFieldInForm,
+  paymentRowsFor,
+  paymentsTotal,
+  readPaymentRows,
+  readPayments,
+  type CollectionName,
+  type FieldDef,
+  type Option,
+} from "@/lib/collections";
 import { catalogs, type Catalog, type CatalogName } from "@/lib/catalogs";
 import { formatINR, todayISO } from "@/lib/format";
 import { parseMaterialBill, type MaterialValues } from "@/lib/material-parse";
@@ -48,7 +59,8 @@ function initialValues(fields: readonly FieldDef[], record?: LedgerRecord, blank
   for (const field of fields) {
     if (field.computed) continue;
     const existing = record?.[field.name];
-    if (existing !== undefined) values[field.name] = String(existing);
+    if (field.kind === "payments") values[field.name] = paymentRowsFor(record, todayISO());
+    else if (existing !== undefined) values[field.name] = String(existing);
     else if (blank?.includes(field.name)) values[field.name] = "";
     else if (field.defaultValue !== undefined) values[field.name] = field.defaultValue;
     else if (field.kind === "date") values[field.name] = todayISO();
@@ -181,7 +193,7 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
     // Items are saved one by one; if one fails, the saved ones leave the form so a retry doesn't duplicate them.
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
-      const body = Object.fromEntries(def.fields.filter((f) => !f.computed && isFieldVisible(f, item)).map((f) => [f.name, item[f.name]]));
+      const body = Object.fromEntries(def.fields.filter((f) => isFieldInForm(f, item)).map((f) => [f.name, item[f.name]]));
       const result = record ? await sendJson<LedgerRecord>(`${base}/${record.id}`, body, "PUT") : await sendJson<LedgerRecord>(base, body);
       if (!result.ok) {
         setItems((list) => list.slice(i));
@@ -263,17 +275,28 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
               </div>
             )}
 
-            {groupFields(def.fields.filter((field) => !field.computed && !otherTextNames.has(field.name) && isFieldVisible(field, item))).map(([group, fields], index, groups) => (
+            {groupFields(def.fields.filter((field) => !otherTextNames.has(field.name) && isFieldInForm(field, item))).map(([group, fields], index, groups) => (
               <section key={group} className={groups.length > 1 ? "rounded-xl border border-foreground/[0.08] bg-surface p-4" : ""}>
                 {groups.length > 1 && (
-                  <h4 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-foreground/50">
+                  <h4 className="mb-3 flex items-center gap-2 font-sans text-sm font-semibold text-foreground/60">
                     <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-soft text-[10px] text-brand">{index + 1}</span>
                     {group}
                   </h4>
                 )}
-                <div className={`grid gap-x-4 gap-y-3 sm:grid-cols-2 ${COLUMNS[fields.filter((f) => f.kind !== "radio" && f.kind !== "textarea").length] ?? "lg:grid-cols-3"}`}>
-                  {fields.map((field) =>
-                    field.kind === "radio" ? (
+                <div
+                  className={`grid gap-x-4 gap-y-3 sm:grid-cols-2 ${COLUMNS[fields.filter((f) => f.kind !== "radio" && f.kind !== "textarea" && f.kind !== "payments").length] ?? "lg:grid-cols-3"}`}
+                >
+                  {fields.map((field) => {
+                    const plain = (f: FieldDef) => (
+                      <label key={f.name} className={`flex min-w-0 flex-col gap-1.5 text-sm ${f.kind === "textarea" ? "col-span-full" : ""}`}>
+                        <FieldLabel field={f} />
+                        <FieldInput field={f} value={item[f.name] ?? ""} onChange={(v) => set(f.name, v, itemIndex)} options={f.ref ? refOptions[f.ref] : undefined} />
+                      </label>
+                    );
+                    if (field.kind === "payments") {
+                      return <PaymentRowsInput key={field.name} value={item[field.name] ?? ""} settled={item.paymentStatus !== "partial"} onChange={(v) => set(field.name, v, itemIndex)} />;
+                    }
+                    return field.kind === "radio" ? (
                       <RadioField
                         key={field.name}
                         field={field}
@@ -292,17 +315,9 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
                         onBackToList={() => set(field.name, "", itemIndex)}
                       />
                     ) : (
-                      <label key={field.name} className={`flex min-w-0 flex-col gap-1.5 text-sm ${field.kind === "textarea" ? "col-span-full" : ""}`}>
-                        <FieldLabel field={field} />
-                        <FieldInput
-                          field={field}
-                          value={item[field.name] ?? ""}
-                          onChange={(v) => set(field.name, v, itemIndex)}
-                          options={field.ref ? refOptions[field.ref] : undefined}
-                        />
-                      </label>
-                    ),
-                  )}
+                      plain(field)
+                    );
+                  })}
                 </div>
               </section>
             ))}
@@ -324,7 +339,7 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
               (() => {
                 // Bills: the calculated total and paidAmount. Teams: their fixed amount and amountPaid (a worker's total comes from attendance).
                 const total = def.fields.filter((f) => f.computed).reduce((s, f) => s + computeField(def, f, item), 0) || Number(item.amount) || 0;
-                return total > 0 ? <BalanceDue total={total} paid={Number(item.paidAmount ?? item.amountPaid) || 0} /> : null;
+                return total > 0 ? <BalanceDue total={total} paid={paymentsTotal(readPayments(item.payments))} /> : null;
               })()}
           </div>
         );
@@ -436,6 +451,83 @@ function FieldInput({
   }
 }
 
+/**
+ * Part payments: one row per payment, the amount with its date on the right. The last row is empty, ready for
+ * the next payment, so every time a part-paid entry is edited there's a new box to fill in.
+ */
+function PaymentRowsInput({ value, settled, onChange }: { value: string; settled: boolean; onChange: (value: string) => void }) {
+  const rows = readPaymentRows(value);
+  const total = paymentsTotal(readPayments(value));
+  const update = (index: number, change: Partial<{ amount: string; date: string }>) => {
+    const next = rows.map((row, i) => (i === index ? { ...row, ...change } : row));
+    // Typing into the empty last row adds a fresh empty row after it.
+    if (index === rows.length - 1 && change.amount) next.push({ amount: "", date: todayISO() });
+    onChange(JSON.stringify(next));
+  };
+  const remove = (index: number) => onChange(JSON.stringify(rows.filter((_, i) => i !== index)));
+
+  return (
+    <fieldset className="col-span-full flex flex-col gap-2 text-sm">
+      <div className="grid grid-cols-[1fr_1fr_2rem] gap-x-3 font-medium text-foreground/80">
+        {settled ? (
+          <span>Payments made</span>
+        ) : (
+          <span>
+            Amount paid <span className="text-critical">*</span>
+          </span>
+        )}
+        <span>Paid on</span>
+      </div>
+      {rows.map((row, index) => {
+        const isNew = index === rows.length - 1 && !row.amount;
+        // Fully paid: just the payments made, no box for another one.
+        if (settled && !row.amount) return null;
+        return (
+          <div key={index} className="grid grid-cols-[1fr_1fr_2rem] items-center gap-x-3">
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-foreground/50">₹</span>
+              <input
+                value={row.amount}
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder={isNew && index > 0 ? "Next" : "0"}
+                aria-label={`Payment ${index + 1} amount`}
+                onChange={(e) => update(index, { amount: e.target.value })}
+                onBlur={(e) => update(index, { amount: tidyNumberText(e.target.value) })}
+                className={`${inputClass} pl-7`}
+              />
+            </div>
+            <input
+              type="date"
+              value={row.date}
+              aria-label={`Payment ${index + 1} date`}
+              onChange={(e) => update(index, { date: e.target.value })}
+              className={inputClass}
+            />
+            {!isNew ? (
+              <button
+                type="button"
+                onClick={() => remove(index)}
+                aria-label={`Remove payment ${index + 1}`}
+                className="flex h-8 w-8 items-center justify-center rounded-md text-foreground/45 hover:bg-critical/10 hover:text-critical"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden />
+              </button>
+            ) : (
+              <span />
+            )}
+          </div>
+        );
+      })}
+      {rows.filter((r) => r.amount).length > 1 ? (
+        <p className="text-foreground/60">
+          Paid so far: <span className="font-semibold text-foreground tabular-nums">{formatINR(total, true)}</span>
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
 /** A dropdown with "Other" chosen: its box turns into a text box for the name, with a way back to the list. */
 function OtherNameInput({
   field,
@@ -479,18 +571,29 @@ function OtherNameInput({
 /** Part paid: what was paid and the balance still due, worked out as you type. */
 function BalanceDue({ total, paid }: { total: number; paid: number }) {
   const balance = Math.round((total - paid) * 100) / 100;
+  if (balance === 0) {
+    // The last payment paid the rest: saving marks the entry Paid and keeps the payments.
+    return (
+      <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-brand/25 bg-brand-soft px-4 py-3" aria-live="polite">
+        <span className="text-sm text-foreground/70">
+          Paid {formatINR(paid, true)} of {formatINR(total, true)}
+        </span>
+        <span className="text-sm font-semibold text-brand">Fully paid. Saving marks it Paid.</span>
+      </div>
+    );
+  }
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 dark:border-rose-500/30 dark:bg-rose-500/10" aria-live="polite">
+    <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3" aria-live="polite">
       <span className="text-sm text-foreground/70">
         Paid {formatINR(paid, true)} of {formatINR(total, true)}
       </span>
       {balance > 0 ? (
         <span className="text-right">
-          <span className="block text-xs font-medium uppercase tracking-wide text-critical">Balance due</span>
+          <span className="block text-sm font-semibold text-critical">Balance due</span>
           <span className="text-2xl font-semibold tabular-nums text-critical">{formatINR(balance, true)}</span>
         </span>
       ) : (
-        <span className="text-sm font-medium text-critical">Amount paid must be less than the total. Choose “Paid” if it’s fully paid.</span>
+        <span className="text-sm font-medium text-critical">That's {formatINR(-balance, true)} more than the total. Check the amounts.</span>
       )}
     </div>
   );

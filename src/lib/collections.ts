@@ -5,7 +5,7 @@
 import { readNumber } from "./spoken-number";
 
 /** "radio" is a select shown as a row of choice buttons. */
-export type FieldKind = "text" | "textarea" | "number" | "money" | "date" | "select" | "radio" | "ref" | "phone";
+export type FieldKind = "text" | "textarea" | "number" | "money" | "date" | "select" | "radio" | "ref" | "phone" | "payments";
 
 export interface Option {
   value: string;
@@ -40,6 +40,8 @@ export interface FieldDef {
   retiredOptions?: readonly Option[];
   /** Added by an admin in the admin panel (not part of the built-in form). */
   custom?: boolean;
+  /** When the entry is part paid: not typed in, but the total of its "payments" rows (set by the server). */
+  fromPayments?: boolean;
 }
 
 export interface CollectionDef {
@@ -124,12 +126,24 @@ const paymentStatusField = {
 
 /** Payment status on bills, with "Part paid" and the amount paid so far. */
 const billPaymentStatusField = { ...paymentStatusField, options: billPaymentStatuses } as const;
+/** The total paid so far on a part-paid bill: the sum of its payments, worked out on the server. */
 const paidAmountField = {
   name: "paidAmount",
   label: "Amount paid",
   kind: "money",
-  required: true,
   showIf: { field: "paymentStatus", in: ["partial"] },
+  fromPayments: true,
+  group: "Payment",
+} as const;
+/**
+ * Each part payment with its date. Editing a part-paid entry lists them and adds an empty row for the next one.
+ * Once the payments reach the total the entry becomes Paid and keeps this history.
+ */
+const paymentsField = {
+  name: "payments",
+  label: "Payments",
+  kind: "payments",
+  showIf: { field: "paymentStatus", in: ["partial", "paid"] },
   group: "Payment",
 } as const;
 
@@ -175,6 +189,7 @@ export const collections = {
       paymentModeField,
       billPaymentStatusField,
       paidAmountField,
+      paymentsField,
       { name: "amount", label: "Total", kind: "money", computed: { product: ["hours", "ratePerHour"], fallback: "fullAmount" } },
     ],
   },
@@ -203,6 +218,7 @@ export const collections = {
       paymentModeField,
       billPaymentStatusField,
       paidAmountField,
+      paymentsField,
       { name: "amount", label: "Total price", kind: "money", computed: { product: ["quantity", "unitPrice"] } },
     ],
   },
@@ -221,7 +237,8 @@ export const collections = {
       { name: "dailyWage", label: "Daily wage", kind: "money", required: true, showIf: { field: "workerType", in: ["worker"] }, group: "Wages & payment" },
       { name: "amount", label: "Team amount", kind: "money", required: true, showIf: { field: "workerType", in: ["team"] }, group: "Wages & payment" },
       // What's already been paid to this worker or team.
-      { name: "amountPaid", label: "Amount paid", kind: "money", group: "Wages & payment" },
+      { name: "amountPaid", label: "Amount paid", kind: "money", group: "Wages & payment", fromPayments: true },
+      { ...paymentsField, group: "Wages & payment" },
       { ...paymentModeField, group: "Wages & payment" },
       { ...billPaymentStatusField, group: "Wages & payment" },
     ],
@@ -391,6 +408,91 @@ export const allChoices = (collection: CollectionName, field: string): Option[] 
 
 export function isFieldVisible(field: FieldDef, values: Record<string, unknown>): boolean {
   return !field.showIf || field.showIf.in.includes(String(values[field.showIf.field] ?? ""));
+}
+
+/** Shown as a box on the form: visible, not calculated, and not a total that comes from the payment rows. */
+export function isFieldInForm(field: FieldDef, values: Record<string, unknown>): boolean {
+  if (field.computed || !isFieldVisible(field, values)) return false;
+  // A Paid entry shows its payment rows only when it has some (it was paid in parts).
+  if (field.kind === "payments" && values.paymentStatus !== "partial") return readPayments(values.payments).length > 0;
+  return !(field.fromPayments && values.paymentStatus === "partial");
+}
+
+/** One part payment: how much, and on which day ("YYYY-MM-DD"). */
+export interface Payment {
+  amount: number;
+  date: string;
+}
+
+/** The saved payments of an entry (stored as JSON text), or [] for none or anything unreadable. */
+export function readPayments(raw: unknown): Payment[] {
+  let list: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((p) => {
+    const amount = Number((p as Payment)?.amount);
+    const date = String((p as Payment)?.date ?? "");
+    return Number.isFinite(amount) && amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date) ? [{ amount, date }] : [];
+  });
+}
+
+export const paymentsTotal = (payments: readonly Payment[]) => payments.reduce((sum, p) => sum + p.amount, 0);
+
+/**
+ * The payment rows to show when an entry is opened: its saved payments, or for an entry saved before payments
+ * had dates, its one "amount paid" as the first row (dated with the entry).
+ */
+export function startingPayments(record: Record<string, unknown> | undefined): Payment[] {
+  if (!record) return [];
+  const saved = readPayments(record.payments);
+  if (saved.length) return saved;
+  const paid = Number(record.paidAmount ?? record.amountPaid) || 0;
+  const date = String(record.date ?? "");
+  return paid > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date) ? [{ amount: paid, date }] : [];
+}
+
+/** A payment row as typed on the form (text boxes, so both values are strings). */
+export interface PaymentRow {
+  amount: string;
+  date: string;
+}
+
+/**
+ * The form's payment rows, as JSON text: every payment saved so far, then one empty row (dated today) for the
+ * next payment. So each time a part-paid entry is edited there is a fresh amount box with its date beside it.
+ */
+export function paymentRowsFor(record: Record<string, unknown> | undefined, today: string): string {
+  const rows: PaymentRow[] = startingPayments(record).map((p) => ({ amount: String(p.amount), date: p.date }));
+  rows.push({ amount: "", date: today });
+  return JSON.stringify(rows);
+}
+
+/** The rows in a form value written by paymentRowsFor (or [] when it isn't one). */
+export function readPaymentRows(value: string | undefined): PaymentRow[] {
+  try {
+    const list = JSON.parse(value ?? "[]");
+    return Array.isArray(list) ? list.map((r) => ({ amount: String(r?.amount ?? ""), date: String(r?.date ?? "") })) : [];
+  } catch {
+    return [];
+  }
+}
+
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
+
+/**
+ * Each payment on its own line, for saved entries and PDFs: "1st payment: ₹20,000 on 1 Dec 2026", then
+ * "2nd payment: ₹10,000 on 5 Dec 2026". Money and dates are formatted by the caller.
+ */
+export function paymentsText(raw: unknown, money: (n: number) => string, day: (iso: string) => string): string {
+  return readPayments(raw)
+    .map((p, i) => `${ordinal(i + 1)} payment: ${money(p.amount)} on ${day(p.date)}`)
+    .join("\n");
 }
 
 /** A choice's label plus any detail field that describes it, e.g. "Other: Waterproofing chemical". */

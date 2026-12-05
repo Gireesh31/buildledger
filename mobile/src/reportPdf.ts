@@ -1,6 +1,6 @@
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
-import { choiceLabel, getCollection, isFieldVisible, type CollectionName, type FieldDef } from "@/lib/collections";
+import { choiceLabel, getCollection, isFieldVisible, paymentsText, type CollectionName, type FieldDef } from "@/lib/collections";
 import { formatDate, formatNumber } from "@/lib/format";
 import { balanceDue } from "@/lib/ledger";
 import { PAYMENT_STATUS_LABEL, type PeriodReport } from "@/lib/period-report";
@@ -150,6 +150,7 @@ export async function shareCollectionPdf(projectId: string, projectName: string,
     if (field.kind === "money") return money(Number(value));
     if (field.kind === "number") return Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 });
     if (field.kind === "date") return formatDate(String(value));
+    if (field.kind === "payments") return paymentsText(value, money, formatDate);
     if (field.kind === "select" || field.kind === "radio") return choiceLabel(def, field, record);
     if (field.kind === "ref") return refNames.get(String(value)) ?? "(deleted)";
     return String(value);

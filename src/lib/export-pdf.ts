@@ -2,7 +2,7 @@
  * Downloads one project list (materials, attendance, transport, …) as a PDF table, in the browser:
  * ids resolved to names, choices to their labels, amounts in rupees, with totals where they make sense.
  */
-import { choiceLabel, getCollection, isFieldVisible, type CollectionName, type FieldDef } from "@/lib/collections";
+import { choiceLabel, getCollection, isFieldVisible, paymentsText, type CollectionName, type FieldDef } from "@/lib/collections";
 import { formatDate } from "@/lib/format";
 import { balanceDue } from "@/lib/ledger";
 import type { LedgerRecord } from "@/lib/types";
@@ -39,6 +39,7 @@ export async function downloadCollectionPdf(
     if (field.kind === "money") return money(Number(value));
     if (field.kind === "number") return Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 });
     if (field.kind === "date") return formatDate(String(value));
+    if (field.kind === "payments") return paymentsText(value, money, formatDate);
     if (field.kind === "select" || field.kind === "radio") return choiceLabel(def, field, record);
     if (field.kind === "ref") return refNames.get(String(value)) ?? "(deleted)";
     return String(value);
