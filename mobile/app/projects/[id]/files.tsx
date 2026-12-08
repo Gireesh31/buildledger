@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { formatDate } from "@/lib/format";
 import type { Attachment, AttachmentKind } from "@/lib/types";
 import { api, API_URL, authHeaders, errorMessage } from "../../../src/api";
-import { canWrite, loadProject, useLoad, useProjectId } from "../../../src/data";
+import { canWrite, knownProject, useLoad, useProjectId } from "../../../src/data";
 import { colors, radius } from "../../../src/theme";
 import { Badge, Button, Card, Chip, Empty, Field, Input, Loading, Message, PressableScale, Screen } from "../../../src/ui";
 
@@ -26,7 +26,7 @@ type Picked = { uri: string; name: string; type: string; size?: number };
 export default function Files() {
   const id = useProjectId();
   const { data, error, refreshing, reload, onRefresh } = useLoad(async () => {
-    const [project, files] = await Promise.all([loadProject(id), api<Attachment[]>(`/api/projects/${id}/files`)]);
+    const [project, files] = await Promise.all([knownProject(id), api<Attachment[]>(`/api/projects/${id}/files`)]);
     return { project, files: [...files].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) };
   }, `files:${id}`);
   const [filter, setFilter] = useState<AttachmentKind | "all">("all");

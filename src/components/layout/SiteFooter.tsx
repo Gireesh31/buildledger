@@ -41,7 +41,7 @@ export function SiteFooter() {
         <div className="col-span-2 flex flex-col items-start gap-3 sm:col-span-4 lg:col-span-1">
           <Logo />
           <p className="max-w-xs text-sm text-foreground/60">Materials, labour, transport and daily progress for every construction site, in one place.</p>
-          <Link href="/projects/new" className="group mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-brand">
+          <Link href="/projects/new" prefetch={false} className="group mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-brand">
             Start a project <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
           </Link>
         </div>
@@ -52,7 +52,7 @@ export function SiteFooter() {
             <ul className="mt-3 flex flex-col gap-2 text-sm">
               {column.links.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className="text-foreground/70 transition-colors hover:text-brand">
+                  <Link href={link.href} prefetch={false} className="text-foreground/70 transition-colors hover:text-brand">
                     {link.label}
                   </Link>
                 </li>
@@ -79,7 +79,7 @@ export function SiteFooter() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 py-1.5 text-[11px] text-white/85 sm:text-xs">
           <p>
             © <CurrentYear /> BuildLedger. All rights reserved. ·{" "}
-            <Link href="/privacy" className="underline-offset-2 hover:underline">
+            <Link href="/privacy" prefetch={false} className="underline-offset-2 hover:underline">
               Privacy
             </Link>
           </p>

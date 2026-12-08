@@ -11,6 +11,9 @@ import { RecordForm } from "./RecordForm";
 import { colors, radius } from "./theme";
 import { Badge, Button, Empty, Input, StatusBadge } from "./ui";
 
+/** How many entries to draw at a time, newest first: a long list all at once makes the phone stall. */
+const STEP = 25;
+
 /** Extra calculated lines on a card, e.g. a bill's balance due or what's owed to a worker. Keyed by record id. */
 export type Extra = { label: string; values: Record<string, { text: string; critical?: boolean }> };
 
@@ -35,6 +38,7 @@ export function RecordList({
   const def = getCollection(collection);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const [limit, setLimit] = useState(STEP);
 
   const display = (field: FieldDef, record: LedgerRecord): string => {
     const value = record[field.name];
@@ -99,7 +103,7 @@ export function RecordList({
         </View>
       ) : null}
 
-      {visible.map((record) => {
+      {visible.slice(0, limit).map((record) => {
         if (editing === record.id) {
           return (
             <RecordForm
@@ -168,6 +172,8 @@ export function RecordList({
           </View>
         );
       })}
+
+      {visible.length > limit ? <Button tone="secondary" label={`Show more (${visible.length - limit} older)`} onPress={() => setLimit(limit + STEP)} /> : null}
 
       {moneyField && visible.length > 0 ? (
         <View style={{ flexDirection: "row", justifyContent: "space-between", backgroundColor: colors.brand, borderRadius: radius.md, padding: 14 }}>

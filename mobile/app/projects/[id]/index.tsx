@@ -1,10 +1,11 @@
 import { useNavigation } from "expo-router";
+import { useMemo } from "react";
 import { View } from "react-native";
 import { Text } from "../../../src/text";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
 import { projectStatuses, projectTypes } from "@/lib/validation";
-import { computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
-import { loadCollections, loadProject, useLoad, useProjectId } from "../../../src/data";
+import { computeLedger } from "@/lib/ledger";
+import { useProjectData, useProjectId } from "../../../src/data";
 import { colors } from "../../../src/theme";
 import { Card, Empty, Loading, Message, Screen, StatTile, TileGrid } from "../../../src/ui";
 
@@ -13,12 +14,10 @@ export default function Overview() {
   const id = useProjectId();
   // The "Owed to workers" and "Unpaid bills" tiles open the Dues screen on that list.
   const navigation = useNavigation<{ navigate: (screen: string, params?: { show: string }) => void }>();
-  const { data, error, refreshing, onRefresh } = useLoad(async () => {
-    const [project, records] = await Promise.all([loadProject(id), loadCollections(id, LEDGER_COLLECTIONS)]);
-    return { project, ledger: computeLedger({ project, ...records }) };
-  }, `overview:${id}`);
-  if (!data) return error ? <Screen onRefresh={onRefresh}><Message text={error} /></Screen> : <Loading />;
-  const { project, ledger } = data;
+  const { data, error, refreshing, onRefresh } = useProjectData(id);
+  const ledger = useMemo(() => data && computeLedger({ project: data.project, ...data.records }), [data]);
+  if (!data || !ledger) return error ? <Screen onRefresh={onRefresh}><Message text={error} /></Screen> : <Loading />;
+  const { project } = data;
   const largest = ledger.byCategory[0]?.amount ?? 0;
 
   return (

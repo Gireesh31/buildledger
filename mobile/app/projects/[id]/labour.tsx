@@ -6,7 +6,7 @@ import { formatINR, formatNumber, todayISO } from "@/lib/format";
 import { computeLedger } from "@/lib/ledger";
 import type { LedgerRecord, Project } from "@/lib/types";
 import { api, errorMessage } from "../../../src/api";
-import { loadRecords, useLoad, useProjectId } from "../../../src/data";
+import { useProjectData, useProjectId } from "../../../src/data";
 import { EntryPage } from "../../../src/EntryPage";
 import { DateInput } from "../../../src/inputs";
 import { colors } from "../../../src/theme";
@@ -16,9 +16,12 @@ import { Button, Card, Chip, Empty, Field } from "../../../src/ui";
 const duesOf = (workers: LedgerRecord[], attendance: LedgerRecord[]) =>
   computeLedger({ project: {} as Project, workers, attendance, transport: [], materials: [] });
 
+const NONE: LedgerRecord[] = [];
+
 export default function Labour() {
   const id = useProjectId();
-  const attendance = useLoad(() => loadRecords(id, "attendance"), `attendance:${id}`);
+  const { data, reload } = useProjectData(id);
+  const attendance = data?.records.attendance ?? NONE;
 
   return (
     <EntryPage
@@ -28,7 +31,7 @@ export default function Labour() {
         {
           label: "Due",
           values: Object.fromEntries(
-            duesOf(workers, attendance.data ?? []).workerDues.map((w) => [
+            duesOf(workers, attendance).workerDues.map((w) => [
               w.id,
               w.due > 0 ? { text: formatINR(w.due), critical: true } : { text: w.due < 0 ? `${formatINR(-w.due)} advance` : "Paid" },
             ]),
@@ -37,8 +40,8 @@ export default function Labour() {
       ]}
       footer={(workers) => (
         <>
-          <AttendanceSheet projectId={id} workers={workers.filter((w) => !isTeam(w))} attendance={attendance.data ?? []} onSaved={() => void attendance.reload()} />
-          <Dues workers={workers} attendance={attendance.data ?? []} />
+          <AttendanceSheet projectId={id} workers={workers.filter((w) => !isTeam(w))} attendance={attendance} onSaved={() => void reload()} />
+          <Dues workers={workers} attendance={attendance} />
         </>
       )}
     />

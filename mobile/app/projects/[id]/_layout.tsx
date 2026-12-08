@@ -1,10 +1,9 @@
 import { router, Tabs } from "expo-router";
 import { ArrowLeft, Ellipsis, LayoutGrid, Package, Truck, Users } from "lucide-react-native";
-import { useEffect, useState } from "react";
 import { Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppConfig } from "../../../src/config";
-import { loadProject, ProjectIdContext, useRouteProjectId } from "../../../src/data";
+import { ProjectIdContext, useProjectData, useRouteProjectId } from "../../../src/data";
 import { HeaderBackground, headerTitleStyle } from "../../../src/header";
 import { colors, fonts } from "../../../src/theme";
 
@@ -18,13 +17,7 @@ const MORE_SCREENS = ["daily-log", "reports", "files", "team", "settings"];
 export default function ProjectTabs() {
   const id = useRouteProjectId();
   const insets = useSafeAreaInsets();
-  const [name, setName] = useState("");
-  useEffect(() => {
-    if (!id) return;
-    loadProject(id)
-      .then((p) => setName(p.name))
-      .catch(() => {});
-  }, [id]);
+  const name = useProjectData(id).data?.project.name ?? "";
 
   const title = (tab: string) => (name ? `${tab} · ${name}` : tab);
   // Sections an admin switched off leave the tab bar.

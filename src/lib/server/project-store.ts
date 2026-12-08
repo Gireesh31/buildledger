@@ -56,12 +56,17 @@ function toColumns(fields: ProjectFields) {
   );
 }
 
-/** Projects the user owns, plus the given (invited) project ids. Filtered in the query, so one user's rows never count against another's. */
-export async function listProjectsFor(ownerId: string, invitedIds: string[] = []): Promise<Project[]> {
+/** Projects the user owns. Filtered in the query, so one user's rows never count against another's. */
+export async function listProjectsFor(ownerId: string): Promise<Project[]> {
   if (!isUuid(ownerId)) return [];
-  const ids = invitedIds.filter(isUuid);
-  const filter = ids.length ? `owner_id.eq.${ownerId},id.in.(${ids.join(",")})` : `owner_id.eq.${ownerId}`;
-  return (must(await (await db()).from("projects").select("*").or(filter)) as ProjectRow[]).map(fromRow);
+  return (must(await (await db()).from("projects").select("*").eq("owner_id", ownerId)) as ProjectRow[]).map(fromRow);
+}
+
+/** Projects by id (the ones someone was invited to). */
+export async function listProjectsByIds(projectIds: string[]): Promise<Project[]> {
+  const ids = projectIds.filter(isUuid);
+  if (ids.length === 0) return [];
+  return (must(await (await db()).from("projects").select("*").in("id", ids)) as ProjectRow[]).map(fromRow);
 }
 
 export async function getProject(id: string): Promise<Project | undefined> {

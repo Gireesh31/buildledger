@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type MouseEventHandler } from "react";
 import type { FeatureKey, Features } from "@/lib/app-config";
 
 interface Tab {
@@ -48,7 +48,14 @@ const allMoreTabs: Tab[] = [
 ];
 
 export function ProjectTabs({ projectId, features }: { projectId: string; features: Features }) {
-  const pathname = usePathname();
+  const path = usePathname();
+  // The tab just tapped lights up at once, without waiting for its page to be drawn.
+  const [tapped, setTapped] = useState<{ from: string; to: string } | null>(null);
+  if (tapped && tapped.from !== path) setTapped(null); // arrived (or went somewhere else)
+  const pathname = tapped?.to ?? path;
+  const onTap = (to: string) => (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey) setTapped({ from: path, to });
+  };
   const on = (tab: Tab) => !tab.feature || features[tab.feature] !== false;
   const mainTabs = allMainTabs.filter(on);
   const moreTabs = allMoreTabs.filter(on);
@@ -62,7 +69,7 @@ export function ProjectTabs({ projectId, features }: { projectId: string; featur
       <ul className="grid auto-cols-fr grid-flow-col gap-1 py-2 sm:flex sm:items-center sm:gap-1">
         {mainTabs.map((tab) => (
           <li key={tab.label}>
-            <TabLink tab={tab} href={`${base}${tab.href}`} active={isActive(tab.href)} />
+            <TabLink tab={tab} href={`${base}${tab.href}`} active={isActive(tab.href)} onTap={onTap(`${base}${tab.href}`)} />
           </li>
         ))}
         <li className="sm:ml-auto">
@@ -73,13 +80,15 @@ export function ProjectTabs({ projectId, features }: { projectId: string; featur
   );
 }
 
-function TabLink({ tab, href, active }: { tab: Tab; href: string; active: boolean }) {
+function TabLink({ tab, href, active, onTap }: { tab: Tab; href: string; active: boolean; onTap: MouseEventHandler<HTMLAnchorElement> }) {
   const Icon = tab.icon;
   return (
     <Link
       href={href}
+      prefetch // with its entries, so the section opens the moment it's tapped
+      onClick={onTap}
       aria-current={active ? "page" : undefined}
-      className={`flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] transition-all duration-200 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-sm ${
+      className={`flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] transition duration-200 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-sm ${
         active ? "bg-foreground font-medium text-background" : "text-foreground/70 hover:bg-brand-soft hover:text-foreground"
       }`}
     >
@@ -97,7 +106,7 @@ function MoreMenu({ base, tabs: moreTabs, active, isActive }: { base: string; ta
   // Close on a click outside or with Escape (choosing an item closes it too).
   useEffect(() => {
     if (!open) return;
-    const onClick = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const onClick = (e: globalThis.MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", onClick);
     document.addEventListener("keydown", onKey);
@@ -115,7 +124,7 @@ function MoreMenu({ base, tabs: moreTabs, active, isActive }: { base: string; ta
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`flex w-full flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] transition-all duration-200 sm:flex-row sm:gap-1.5 sm:rounded-full sm:border sm:px-3.5 sm:py-2 sm:text-sm ${
+        className={`flex w-full flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] transition duration-200 sm:flex-row sm:gap-1.5 sm:rounded-full sm:border sm:px-3.5 sm:py-2 sm:text-sm ${
           active
             ? "bg-foreground font-medium text-background sm:border-foreground"
             : "text-foreground/70 hover:bg-brand-soft hover:text-foreground sm:border-foreground/15"
@@ -140,6 +149,7 @@ function MoreMenu({ base, tabs: moreTabs, active, isActive }: { base: string; ta
                 <Link
                   role="menuitem"
                   href={`${base}${tab.href}`}
+                  prefetch
                   onClick={() => setOpen(false)}
                   aria-current={current ? "page" : undefined}
                   className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-colors ${

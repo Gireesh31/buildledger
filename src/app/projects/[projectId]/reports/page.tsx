@@ -1,26 +1,27 @@
 import { BarChart3, IndianRupee, Package, Truck, Users, Wallet } from "lucide-react";
 import type { Metadata } from "next";
+import { KeepFresh } from "@/components/layout/KeepFresh";
 import { BarList, MonthlyColumns } from "@/components/charts/charts";
 import { PeriodReportView } from "@/components/reports/PeriodReportView";
 import { Card, EmptyState, PageHeader, StatTile } from "@/components/ui/primitives";
 import { formatINR } from "@/lib/format";
 import { computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
 import { buildReportData } from "@/lib/report-data";
-import { requireFeature, requirePageAccess } from "@/lib/server/page-data";
-import { loadRecords } from "@/lib/server/record-store";
+import { requirePageAccess } from "@/lib/server/page-data";
+import { pageRecords } from "@/lib/server/page-cache";
 
 export const metadata: Metadata = { title: "Reports" };
 
 export default async function ReportsPage({ params }: PageProps<"/projects/[projectId]/reports">) {
   const { projectId } = await params;
   // The data loads alongside the access check (it's only shown once that passes), not after it.
-  const [{ project }, records] = await Promise.all([requirePageAccess(projectId), loadRecords(projectId, LEDGER_COLLECTIONS)]);
-  await requireFeature("reports");
+  const [{ project }, records] = await Promise.all([requirePageAccess(projectId, "reports"), pageRecords(projectId, LEDGER_COLLECTIONS)]);
   const ledger = computeLedger({ project, ...records });
   const lastMonths = ledger.byMonth.slice(-12);
 
   return (
     <div className="flex flex-col gap-6">
+      <KeepFresh url={`/api/projects/${projectId}/version`} version={project.updatedAt} />
       <PageHeader title="Reports" icon={BarChart3} accent="violet" description="Project totals, spending trends, and daily, weekly or monthly reports you can download as PDF." />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">

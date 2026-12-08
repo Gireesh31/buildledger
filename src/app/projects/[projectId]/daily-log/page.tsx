@@ -4,24 +4,24 @@ import { ExportPdfButton } from "@/components/reports/ExportPdfButtons";
 import { RecordManager } from "@/components/records/RecordManager";
 import { PageHeader } from "@/components/ui/primitives";
 import { canWrite } from "@/lib/server/access";
-import { listAttachments } from "@/lib/server/attachment-store";
-import { requireFeature, requirePageAccess } from "@/lib/server/page-data";
-import { listRecords } from "@/lib/server/record-store";
+import { KeepFresh } from "@/components/layout/KeepFresh";
+import { requirePageAccess } from "@/lib/server/page-data";
+import { pageAttachments, pageRecords } from "@/lib/server/page-cache";
 
 export const metadata: Metadata = { title: "Daily log" };
 
 export default async function DailyLogPage({ params }: PageProps<"/projects/[projectId]/daily-log">) {
   const { projectId } = await params;
   // The data loads alongside the access check (it's only shown once that passes), not after it.
-  const [{ project, role }, logs, attachments] = await Promise.all([
-    requirePageAccess(projectId),
-    listRecords("dailyLogs", projectId),
-    listAttachments(projectId),
+  const [{ project, role }, { dailyLogs: logs }, attachments] = await Promise.all([
+    requirePageAccess(projectId, "dailyLog"),
+    pageRecords(projectId, ["dailyLogs"]),
+    pageAttachments(projectId),
   ]);
-  await requireFeature("dailyLog");
 
   return (
     <>
+      <KeepFresh url={`/api/projects/${projectId}/version`} version={project.updatedAt} />
       <PageHeader
         icon={NotebookPen}
         accent="violet"

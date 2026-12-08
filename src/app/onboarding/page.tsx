@@ -41,7 +41,7 @@ export default async function WelcomePage() {
         <FinishOnboardingButton href="/">Skip for now</FinishOnboardingButton>
         <Link
           href="/onboarding/create-project"
-          className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-all hover:bg-brand-strong active:scale-[0.97]"
+          className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-strong active:scale-[0.97]"
         >
           Get started
         </Link>

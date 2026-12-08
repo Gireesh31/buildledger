@@ -7,6 +7,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { AppState } from "react-native";
 import { applyAppConfig, defaultAppConfig, isFeatureOn, type AppConfig, type FeatureKey } from "@/lib/app-config";
 import { api } from "./api";
+import { getCached, setCached } from "./data";
+
+const CONFIG_KEY = "config";
+/** The settings from last time, so the app opens straight away; fresh ones follow in the background. */
+function savedConfig(): AppConfig | undefined {
+  const saved = getCached<AppConfig>(CONFIG_KEY);
+  if (saved) applyAppConfig(saved);
+  return saved;
+}
 
 interface ConfigState {
   config: AppConfig;
@@ -20,11 +29,15 @@ interface ConfigState {
 const ConfigContext = createContext<ConfigState>({ config: defaultAppConfig, ready: true, reload: async () => {}, set: () => {} });
 
 export function AppConfigProvider({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
-  const [config, setConfig] = useState<AppConfig>(defaultAppConfig);
-  const [ready, setReady] = useState(false);
+  const [saved] = useState(savedConfig);
+  const [config, setConfig] = useState<AppConfig>(saved ?? defaultAppConfig);
+  const [ready, setReady] = useState(saved !== undefined);
 
   const set = useCallback((next: AppConfig) => {
+    // Usually the same as last time: then nothing needs redrawing.
+    if (JSON.stringify(next) === JSON.stringify(getCached(CONFIG_KEY))) return;
     applyAppConfig(next);
+    setCached(CONFIG_KEY, next);
     setConfig(next);
   }, []);
 

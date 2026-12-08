@@ -12,14 +12,14 @@ const buttonVariants = {
 
 export function buttonClass(variant: keyof typeof buttonVariants = "primary", size: "sm" | "md" = "md") {
   const sizing = size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm";
-  return `inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-all duration-200 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 ${sizing} ${buttonVariants[variant]}`;
+  return `inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition duration-200 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 ${sizing} ${buttonVariants[variant]}`;
 }
 
 export const inputClass =
   "w-full rounded-lg border border-foreground/15 bg-surface px-3 py-2 text-sm outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/20";
 
 /** Staggered entrance: style={stagger(i)} on items rendered in a list. */
-export const stagger = (index: number, step = 60): CSSProperties => ({ "--delay": `${index * step}ms` }) as CSSProperties;
+export const stagger = (index: number, step = 12): CSSProperties => ({ "--delay": `${index * step}ms` }) as CSSProperties;
 
 export function Card({ title, action, children, className = "" }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -96,7 +96,7 @@ export function StatTile({
       )}
     </>
   );
-  const className = "animate-fade-up lift relative overflow-hidden rounded-xl border border-foreground/[0.07] bg-surface p-4 shadow-sm";
+  const className = "lift relative overflow-hidden rounded-xl border border-foreground/[0.07] bg-surface p-4 shadow-sm";
   return href ? (
     <Link href={href} className={`${className} block focus-visible:outline-2 focus-visible:outline-brand`} style={stagger(index)}>
       {body}

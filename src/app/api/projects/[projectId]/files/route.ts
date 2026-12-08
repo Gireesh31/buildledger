@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { featureOff } from "@/lib/server/app-settings";
 import { isCollectionName } from "@/lib/collections";
 import { requireProjectAccess } from "@/lib/server/access";
+import { updateProject } from "@/lib/server/project-store";
 import { ALLOWED_MIME_TYPES, listAttachments, MAX_UPLOAD_BYTES, saveAttachment } from "@/lib/server/attachment-store";
 import { recordExists } from "@/lib/server/record-store";
 import type { AttachmentKind } from "@/lib/types";
@@ -57,5 +58,6 @@ export async function POST(request: Request, { params }: Context) {
     recordId: typeof recordId === "string" ? recordId : undefined,
     caption: typeof form?.get("caption") === "string" ? String(form?.get("caption")) : undefined,
   });
+  await updateProject(projectId, {}); // so pages already open elsewhere see the change
   return NextResponse.json(attachment, { status: 201 });
 }

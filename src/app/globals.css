@@ -45,8 +45,8 @@
   --color-good: var(--status-good);
   --color-warning: var(--status-warning);
   --color-critical: var(--status-critical);
-  --font-sans: var(--font-body);
-  --font-display: var(--font-heading);
+  --font-sans: var(--font-rupee), var(--font-body);
+  --font-display: var(--font-rupee-heading), var(--font-heading);
   --font-mono: var(--font-code);
   --shadow-card: var(--elev-card);
   --shadow-raised: var(--elev-raised);
@@ -55,7 +55,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-body), system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-family: var(--font-rupee), var(--font-body), system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 /* Headings and the logo in Fraunces. ₹ and other symbols it lacks fall back to Source Sans 3.
@@ -65,7 +65,7 @@ h2,
 h3,
 h4,
 .font-display {
-  font-family: var(--font-heading), var(--font-body), Georgia, serif;
+  font-family: var(--font-rupee-heading), var(--font-heading), var(--font-body), Georgia, serif;
   letter-spacing: -0.01em;
   line-height: 1.15;
 }
@@ -82,7 +82,7 @@ td,
 
 /* Small label above a section or a number, in plain sentence case. */
 .eyebrow {
-  font-family: var(--font-body), system-ui, sans-serif;
+  font-family: var(--font-rupee), var(--font-body), system-ui, sans-serif;
   font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0;
@@ -107,7 +107,7 @@ td,
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -156,12 +156,12 @@ td,
 
 /* Stagger with style={{ "--delay": "120ms" }}. */
 .animate-fade-up {
-  animation: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: fade-up var(--fade, 0.18s) cubic-bezier(0.2, 0.7, 0.2, 1) both;
   animation-delay: var(--delay, 0ms);
 }
 
 .animate-fade-in {
-  animation: fade-in 0.4s ease-out both;
+  animation: fade-in 0.18s ease-out both;
   animation-delay: var(--delay, 0ms);
 }
 
@@ -246,6 +246,20 @@ input[type="number"] {
 
 .site-footer {
   background: var(--surface);
+  /* Not drawn at all until it's nearly in view. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 560px;
+}
+
+/* The drawings stand still on phones and tablets (their moving parts are in SvgMotion). These redraw the page
+   on every frame, so they'd keep the processor busy and slow down every tap. */
+@media (max-width: 1023px), (pointer: coarse) {
+  .hero-skyline *,
+  .landing-backdrop,
+  .landing-backdrop *,
+  .live-dot {
+    animation: none !important;
+  }
 }
 /* Pages that drop a [data-hide-footer] marker (sign up) render without the footer. */
 body:has([data-hide-footer]) .site-footer {

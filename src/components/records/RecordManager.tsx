@@ -11,6 +11,9 @@ import { formatDate, formatINR, formatNumber } from "@/lib/format";
 import type { Attachment, AttachmentKind, LedgerRecord } from "@/lib/types";
 import { RecordForm } from "./RecordForm";
 
+/** How many entries to draw at a time, newest first: hundreds at once make a phone stall. The total counts them all. */
+const STEP = 40;
+
 interface RecordManagerProps {
   projectId: string;
   collection: CollectionName;
@@ -67,6 +70,7 @@ export function RecordManager({
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const formTop = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(STEP);
 
   const refLabels = useMemo(() => {
     const map = new Map<string, string>();
@@ -201,6 +205,8 @@ export function RecordManager({
     </div>
   );
 
+  const shown = visible.slice(0, limit);
+
   return (
     <section className="flex flex-col gap-3">
       {!formFirst && listHeader}
@@ -253,7 +259,7 @@ export function RecordManager({
         <>
         {/* Phones: one card per entry, so nothing hides off the side of a wide table. */}
         <ul className={`flex flex-col gap-2 transition-opacity sm:hidden ${refreshing ? "opacity-60" : ""}`}>
-          {visible.map((record) => {
+          {shown.map((record) => {
             // A long text "title" (daily log's work done) reads better in full below the date.
             const namedField = def.fields.find((f) => f.name === def.titleField);
             const dateAsTitle = namedField?.kind === "textarea";
@@ -355,7 +361,7 @@ export function RecordManager({
               </tr>
             </thead>
             <tbody className="divide-y divide-foreground/10">
-              {visible.map((record) => (
+              {shown.map((record) => (
                 <tr key={record.id} className="align-top transition-colors hover:bg-brand-soft/40">
                   {columns.map((field, i) => (
                     <td
@@ -429,6 +435,11 @@ export function RecordManager({
             )}
           </table>
         </div>
+        {visible.length > limit && (
+          <button onClick={() => setLimit(limit + STEP)} className={`${buttonClass("secondary")} no-print self-center`}>
+            Show more ({visible.length - limit} older)
+          </button>
+        )}
         </>
       )}
     </section>

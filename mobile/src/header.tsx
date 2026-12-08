@@ -7,7 +7,8 @@ import { HazardTape } from "./ui";
 export function HeaderBackground() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.ink, overflow: "hidden" }}>
-      <ConstructionScene size={0.42} style={{ position: "absolute", right: 8, bottom: 4, opacity: 0.55 }} />
+      {/* Still: it is on every inner screen, and moving it would take time from the screen itself. */}
+      <ConstructionScene still size={0.42} style={{ position: "absolute", right: 8, bottom: 4, opacity: 0.55 }} />
       <View style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
         <HazardTape height={4} />
       </View>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Animate, AnimateTransform } from "@/components/ui/SvgMotion";
 
 // Cycle lengths: excavator dig-and-cast, dozer push-and-return (seconds).
 const DIG = "9s";
@@ -10,7 +10,7 @@ const EASE = "0.45 0 0.55 1";
 /** Rotation about a pivot through the given angles, eased between keyframes, looping. */
 function Rotate({ values, keyTimes, pivot, dur }: { values: number[]; keyTimes: number[]; pivot: [number, number]; dur: string }) {
   return (
-    <animateTransform
+    <AnimateTransform
       attributeName="transform"
       type="rotate"
       values={values.map((a) => `${a} ${pivot[0]} ${pivot[1]}`).join(";")}
@@ -24,17 +24,17 @@ function Rotate({ values, keyTimes, pivot, dur }: { values: number[]; keyTimes: 
 }
 
 function Spin({ cx, cy, dur }: { cx: number; cy: number; dur: string }) {
-  return <animateTransform attributeName="transform" type="rotate" from={`0 ${cx} ${cy}`} to={`360 ${cx} ${cy}`} dur={dur} repeatCount="indefinite" />;
+  return <AnimateTransform attributeName="transform" type="rotate" from={`0 ${cx} ${cy}`} to={`360 ${cx} ${cy}`} dur={dur} repeatCount="indefinite" />;
 }
 
 /** Diesel smoke or dust: a puff that rises, spreads and fades. */
 function Puff({ x, y, begin, dur = "2.6s", r = 5, rise = 22, drift = -8, className = "day-smoke" }: { x: number; y: number; begin: string; dur?: string; r?: number; rise?: number; drift?: number; className?: string }) {
   return (
     <circle cx={x} cy={y} r={r} className={className} opacity="0" filter="url(#soft)">
-      <animate attributeName="opacity" values="0;0.55;0" dur={dur} begin={begin} repeatCount="indefinite" />
-      <animate attributeName="r" values={`${r * 0.4};${r * 1.8}`} dur={dur} begin={begin} repeatCount="indefinite" />
-      <animate attributeName="cy" values={`${y};${y - rise}`} dur={dur} begin={begin} repeatCount="indefinite" />
-      <animate attributeName="cx" values={`${x};${x + drift}`} dur={dur} begin={begin} repeatCount="indefinite" />
+      <Animate attributeName="opacity" values="0;0.55;0" dur={dur} begin={begin} repeatCount="indefinite" />
+      <Animate attributeName="r" values={`${r * 0.4};${r * 1.8}`} dur={dur} begin={begin} repeatCount="indefinite" />
+      <Animate attributeName="cy" values={`${y};${y - rise}`} dur={dur} begin={begin} repeatCount="indefinite" />
+      <Animate attributeName="cx" values={`${x};${x + drift}`} dur={dur} begin={begin} repeatCount="indefinite" />
     </circle>
   );
 }
@@ -48,7 +48,7 @@ function Track({ x1, x2, h, run }: { x1: number; x2: number; h: number; run?: { 
     <g>
       <path d={belt} fill="#26231f" />
       <path d={belt} fill="none" stroke="#4a443c" strokeWidth="3" strokeDasharray="3 3">
-        {run && <animate attributeName="stroke-dashoffset" values={run.values} keyTimes={run.keyTimes} dur={run.dur} repeatCount="indefinite" />}
+        {run && <Animate attributeName="stroke-dashoffset" values={run.values} keyTimes={run.keyTimes} dur={run.dur} repeatCount="indefinite" />}
       </path>
       <rect x={x1 + r - 2} y={-h + 5} width={x2 - x1 - 2 * r + 4} height={h - 10} rx="3" fill="#3a3530" />
       {[x1 + r, x2 - r].map((cx) => (
@@ -103,7 +103,7 @@ function Excavator() {
             <path d="M184,-8 l-5,7 M192,-7 l-4,8 M200,-7 l-3,8" stroke="#3a3632" strokeWidth="3" strokeLinecap="round" />
             {/* Load of soil, there between digging and dumping */}
             <path d="M184,-30 Q196,-46 208,-36 Q216,-24 206,-14 Z" fill="#8a5a33" opacity="0">
-              <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.3;0.38;0.7;0.74;1" dur={DIG} repeatCount="indefinite" />
+              <Animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.3;0.38;0.7;0.74;1" dur={DIG} repeatCount="indefinite" />
             </path>
             <Rotate values={bucket} keyTimes={kt} pivot={[197, -45]} dur={DIG} />
           </g>
@@ -183,7 +183,7 @@ function Bird({ x, y, scale = 1, begin }: { x: number; y: number; scale?: number
   return (
     <g transform={`translate(${x} ${y}) scale(${scale})`}>
       <path d="M-7,0 Q-3,-4 0,0 Q3,-4 7,0" fill="none" stroke="#4b5560" strokeWidth="1.4" strokeLinecap="round">
-        <animate attributeName="d" values="M-7,0 Q-3,-4 0,0 Q3,-4 7,0;M-7,2 Q-3,3 0,0 Q3,3 7,2;M-7,0 Q-3,-4 0,0 Q3,-4 7,0" dur="0.7s" begin={begin} repeatCount="indefinite" />
+        <Animate attributeName="d" values="M-7,0 Q-3,-4 0,0 Q3,-4 7,0;M-7,2 Q-3,3 0,0 Q3,3 7,2;M-7,0 Q-3,-4 0,0 Q3,-4 7,0" dur="0.7s" begin={begin} repeatCount="indefinite" />
       </path>
     </g>
   );
@@ -201,7 +201,7 @@ function Banksman() {
       <g>
         <path d="M6,-44 L16,-48" stroke="#f26b1d" strokeWidth="4" strokeLinecap="round" />
         <circle cx="17" cy="-48.5" r="2" fill="#d9a77c" />
-        <animateTransform attributeName="transform" type="rotate" values="20 6 -44;-40 6 -44;20 6 -44" dur="2.4s" repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" />
+        <AnimateTransform attributeName="transform" type="rotate" values="20 6 -44;-40 6 -44;20 6 -44" dur="2.4s" repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" />
       </g>
       <circle cx="0" cy="-52" r="5" fill="#d9a77c" />
       <path d="M-7,-54 Q0,-63 7,-54 H8 V-52 H-8 V-54 Z" fill="#fbfbf7" />
@@ -226,7 +226,7 @@ function MixerTruck() {
             {Array.from({ length: 9 }, (_, i) => (
               <path key={i} d={`M${-110 + i * 26},-90 l18,0 l-30,64 l-18,0 Z`} fill="#b8860b" opacity="0.85" />
             ))}
-            <animateTransform attributeName="transform" type="translate" values="0 0;26 0" dur="1.2s" repeatCount="indefinite" />
+            <AnimateTransform attributeName="transform" type="translate" values="0 0;26 0" dur="1.2s" repeatCount="indefinite" />
           </g>
         </g>
         <ellipse cx="-30" cy="-58" rx="66" ry="27" fill="none" stroke="#8d8a85" strokeWidth="1.5" />
@@ -268,16 +268,16 @@ function DistantCrane() {
       <g>
         <rect x="-6" y={top} width="12" height="4" fill="#8e9ba3" stroke="none" />
         <line x1="0" y1={top + 4} x2="0" y2="140" strokeWidth="0.9">
-          <animate attributeName="y2" values="140;90;90;140;140" keyTimes="0;0.3;0.6;0.85;1" dur="20s" repeatCount="indefinite" />
+          <Animate attributeName="y2" values="140;90;90;140;140" keyTimes="0;0.3;0.6;0.85;1" dur="20s" repeatCount="indefinite" />
         </line>
         <g>
           <path d="M-14,142 H14 M-14,145 H14" stroke="#7d8a92" strokeWidth="2.5" />
-          <animateTransform attributeName="transform" type="translate" values="0 0;0 -50;0 -50;0 0;0 0" keyTimes="0;0.3;0.6;0.85;1" dur="20s" repeatCount="indefinite" />
+          <AnimateTransform attributeName="transform" type="translate" values="0 0;0 -50;0 -50;0 0;0 0" keyTimes="0;0.3;0.6;0.85;1" dur="20s" repeatCount="indefinite" />
         </g>
-        <animateTransform attributeName="transform" type="translate" values={`${mx + 200} 0;${mx + 200} 0;${mx + 60} 0;${mx + 60} 0;${mx + 200} 0`} keyTimes="0;0.3;0.6;0.85;1" dur="20s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" />
+        <AnimateTransform attributeName="transform" type="translate" values={`${mx + 200} 0;${mx + 200} 0;${mx + 60} 0;${mx + 60} 0;${mx + 200} 0`} keyTimes="0;0.3;0.6;0.85;1" dur="20s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" />
       </g>
       <circle cx={mx + 5} cy={top - 27} r="2" fill="#b8860b" stroke="none">
-        <animate attributeName="opacity" values="1;0.15;1" dur="1.6s" repeatCount="indefinite" />
+        <Animate attributeName="opacity" values="1;0.15;1" dur="1.6s" repeatCount="indefinite" />
       </circle>
     </g>
   );
@@ -317,29 +317,8 @@ function Cone({ x }: { x: number }) {
  * along the haul road behind. Pauses off-screen and stays still for reduced motion.
  */
 export function ConstructionScene() {
-  const svg = useRef<SVGSVGElement>(null);
-
-  useEffect(() => {
-    const el = svg.current;
-    if (!el) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let visible = false;
-    const sync = () => (visible && !reduce.matches ? el.unpauseAnimations() : el.pauseAnimations());
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      sync();
-    });
-    el.pauseAnimations();
-    observer.observe(el);
-    reduce.addEventListener("change", sync);
-    return () => {
-      observer.disconnect();
-      reduce.removeEventListener("change", sync);
-    };
-  }, []);
-
   return (
-    <svg ref={svg} aria-hidden viewBox="0 0 1440 260" preserveAspectRatio="xMidYMax slice" className="day-scene pointer-events-none absolute inset-x-0 bottom-0 h-[180px] w-full sm:h-[240px]">
+    <svg aria-hidden viewBox="0 0 1440 260" preserveAspectRatio="xMidYMax slice" className="day-scene pointer-events-none absolute inset-x-0 bottom-0 h-[180px] w-full sm:h-[240px]">
       <defs>
         <linearGradient id="daySky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#cfe2f0" stopOpacity="0" />
@@ -417,7 +396,7 @@ export function ConstructionScene() {
           <ellipse cx="760" cy="48" rx="90" ry="12" />
           <ellipse cx="800" cy="40" rx="42" ry="12" />
           <ellipse cx="1000" cy="92" rx="60" ry="9" />
-          <animateTransform attributeName="transform" type="translate" values="-40 0;60 0;-40 0" dur="120s" repeatCount="indefinite" />
+          <AnimateTransform attributeName="transform" type="translate" values="-40 0;60 0;-40 0" dur="120s" repeatCount="indefinite" />
         </g>
       </g>
 
@@ -426,14 +405,14 @@ export function ConstructionScene() {
           <ellipse cx="520" cy="26" rx="110" ry="8" />
           <ellipse cx="1320" cy="34" rx="90" ry="7" />
           <ellipse cx="60" cy="30" rx="80" ry="7" />
-          <animateTransform attributeName="transform" type="translate" values="0 0;-50 0;0 0" dur="200s" repeatCount="indefinite" />
+          <AnimateTransform attributeName="transform" type="translate" values="0 0;-50 0;0 0" dur="200s" repeatCount="indefinite" />
         </g>
       </g>
-      <g>
+      <g transform="translate(620 -14)">
         <Bird x={0} y={58} begin="0s" />
         <Bird x={22} y={50} scale={0.8} begin="0.2s" />
         <Bird x={40} y={62} scale={0.7} begin="0.35s" />
-        <animateTransform attributeName="transform" type="translate" values="-80 0;700 -18;1520 6" dur="46s" repeatCount="indefinite" />
+        <AnimateTransform attributeName="transform" type="translate" values="-80 0;700 -18;1520 6" dur="46s" repeatCount="indefinite" />
       </g>
 
       {/* Distant hills, a tree line and another site with a crane */}
@@ -468,23 +447,23 @@ export function ConstructionScene() {
 
       {/* Transit mixer heading the other way, further back */}
       <g transform="translate(0 180) scale(-0.5 0.5)" opacity="0.9">
-        <g>
+        <g transform="translate(-2500 0)">
           <g>
             <MixerTruck />
-            <animateTransform attributeName="transform" type="translate" values="0 0;0 -1.4;0 0.4;0 0" dur="1s" repeatCount="indefinite" />
+            <AnimateTransform attributeName="transform" type="translate" values="0 0;0 -1.4;0 0.4;0 0" dur="1s" repeatCount="indefinite" />
           </g>
-          <animateTransform attributeName="transform" type="translate" values="-3100 0;300 0" dur="38s" begin="-14s" repeatCount="indefinite" />
+          <AnimateTransform attributeName="transform" type="translate" values="-3100 0;300 0" dur="38s" begin="-14s" repeatCount="indefinite" />
         </g>
       </g>
 
       {/* Loaded tipper on the haul road */}
       <g transform="translate(0 184) scale(0.54)" opacity="0.92">
-        <g>
+        <g transform="translate(1640 0)">
           <g>
             <TipperTruck />
-            <animateTransform attributeName="transform" type="translate" values="0 0;0 -1.5;0 0.5;0 0" dur="0.9s" repeatCount="indefinite" />
+            <AnimateTransform attributeName="transform" type="translate" values="0 0;0 -1.5;0 0.5;0 0" dur="0.9s" repeatCount="indefinite" />
           </g>
-          <animateTransform attributeName="transform" type="translate" values="-260 0;2260 0" dur="30s" repeatCount="indefinite" />
+          <AnimateTransform attributeName="transform" type="translate" values="-260 0;2260 0" dur="30s" repeatCount="indefinite" />
         </g>
       </g>
 
@@ -501,8 +480,8 @@ export function ConstructionScene() {
         {/* Clods dropping onto the heap when the bucket opens */}
         {[0, 1, 2].map((i) => (
           <circle key={i} cx={108 + i * 9} cy="-70" r={3 - i * 0.5} fill="#7c4f2b" opacity="0">
-            <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes={`0;0.72;${0.73 + i * 0.01};0.82;0.84;1`} dur={DIG} repeatCount="indefinite" />
-            <animate attributeName="cy" values="-70;-70;-14;-14" keyTimes="0;0.72;0.83;1" dur={DIG} repeatCount="indefinite" />
+            <Animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes={`0;0.72;${0.73 + i * 0.01};0.82;0.84;1`} dur={DIG} repeatCount="indefinite" />
+            <Animate attributeName="cy" values="-70;-70;-14;-14" keyTimes="0;0.72;0.83;1" dur={DIG} repeatCount="indefinite" />
           </circle>
         ))}
         <g transform="translate(-135 0)">
@@ -521,12 +500,12 @@ export function ConstructionScene() {
         <g>
           <g transform="translate(84 0)">
           <path d="M0,0 Q24,-34 52,0 Z" fill="url(#soil)">
-            <animateTransform attributeName="transform" type="scale" values="0.35 0.35;1 1;1 1;0.01 0.01;0.35 0.35" keyTimes="0;0.55;0.6;0.66;1" dur={PUSH} repeatCount="indefinite" />
+            <AnimateTransform attributeName="transform" type="scale" values="0.35 0.35;1 1;1 1;0.01 0.01;0.35 0.35" keyTimes="0;0.55;0.6;0.66;1" dur={PUSH} repeatCount="indefinite" />
           </path>
           </g>
           <Bulldozer />
           <Puff x={92} y={-6} begin="0.8s" dur="2.4s" r={8} rise={16} drift={20} className="day-dust" />
-          <animateTransform
+          <AnimateTransform
             attributeName="transform"
             type="translate"
             values="-60 0;90 0;90 0;-60 0;-60 0"

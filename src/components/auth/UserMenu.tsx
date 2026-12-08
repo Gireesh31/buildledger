@@ -1,12 +1,16 @@
 import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/primitives";
-import { getCurrentUser } from "@/lib/server/session";
+import { pageUser } from "@/lib/server/page-cache";
+import type { User } from "@/lib/types";
 import { SignOutButton } from "./SignOutButton";
 
 export async function UserMenu() {
-  const user = await getCurrentUser();
+  return <UserMenuFor user={await pageUser()} />;
+}
 
+/** The menu for a user the page has already looked up (null when signed out). */
+export function UserMenuFor({ user }: { user: User | null }) {
   if (!user) {
     return (
       <div className="animate-fade-in flex items-center gap-2 text-sm">

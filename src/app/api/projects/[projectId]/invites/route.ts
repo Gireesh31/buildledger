@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { featureOff } from "@/lib/server/app-settings";
 import { requireProjectAccess } from "@/lib/server/access";
+import { updateProject } from "@/lib/server/project-store";
 import { createInvites, listInvites } from "@/lib/server/invite-store";
 import { parseEmail, parseInviteRole } from "@/lib/validation";
 
@@ -52,5 +53,6 @@ export async function POST(request: Request, { params }: Context) {
     console.log(`[invite] ${user.email} invited ${invite.email} to "${project.name}" as ${invite.role}`);
   }
 
+  await updateProject(projectId, {}); // so pages already open elsewhere see the change
   return NextResponse.json(created, { status: 201 });
 }

@@ -27,7 +27,7 @@ const fromRow = (row: RecordRow): LedgerRecord => ({
  * so this keeps asking until there are none left (a missing page would make the totals too low).
  */
 const PAGE = 1000;
-async function allRows(projectId: string, names: readonly CollectionName[]): Promise<RecordRow[]> {
+async function allRows(projectIds: readonly string[], names: readonly CollectionName[]): Promise<RecordRow[]> {
   const client = await db();
   const rows: RecordRow[] = [];
   for (;;) {
@@ -35,7 +35,7 @@ async function allRows(projectId: string, names: readonly CollectionName[]): Pro
       await client
         .from("records")
         .select("*")
-        .eq("project_id", projectId)
+        .in("project_id", projectIds)
         .in("collection", names)
         .order("created_at")
         .order("id") // a day's attendance shares one created_at: the id keeps the pages in step
@@ -48,7 +48,7 @@ async function allRows(projectId: string, names: readonly CollectionName[]): Pro
 
 export async function listRecords(collection: CollectionName, projectId: string): Promise<LedgerRecord[]> {
   if (!isUuid(projectId)) return [];
-  return (await allRows(projectId, [collection])).map(fromRow);
+  return (await allRows([projectId], [collection])).map(fromRow);
 }
 
 /** Loads several collections for one project together. */
@@ -58,7 +58,15 @@ export async function loadRecords<const T extends CollectionName>(
 ): Promise<Record<T, LedgerRecord[]>> {
   const result = Object.fromEntries(names.map((name) => [name, [] as LedgerRecord[]])) as Record<T, LedgerRecord[]>;
   if (!isUuid(projectId) || names.length === 0) return result;
-  for (const row of await allRows(projectId, names)) result[row.collection as T].push(fromRow(row));
+  for (const row of await allRows([projectId], names)) result[row.collection as T].push(fromRow(row));
+  return result;
+}
+
+/** The same for several projects in one go (the dashboard), keyed by project id. */
+export async function listRecordsForProjects<const T extends CollectionName>(projectIds: string[], names: readonly T[]): Promise<Record<string, Record<T, LedgerRecord[]>>> {
+  const empty = () => Object.fromEntries(names.map((name) => [name, [] as LedgerRecord[]])) as Record<T, LedgerRecord[]>;
+  const result = Object.fromEntries(projectIds.map((id) => [id, empty()]));
+  if (projectIds.length > 0) for (const row of await allRows(projectIds, names)) result[row.project_id][row.collection as T].push(fromRow(row));
   return result;
 }
 

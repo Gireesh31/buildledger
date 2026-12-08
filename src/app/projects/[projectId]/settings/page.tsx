@@ -1,5 +1,6 @@
 import { Settings } from "lucide-react";
 import type { Metadata } from "next";
+import { KeepFresh } from "@/components/layout/KeepFresh";
 import { DeleteProjectButton } from "@/components/projects/DeleteProjectButton";
 import { ProjectForm } from "@/components/projects/ProjectForm";
 import { Card, PageHeader } from "@/components/ui/primitives";
@@ -14,6 +15,7 @@ export default async function SettingsPage({ params }: PageProps<"/projects/[pro
 
   return (
     <>
+      <KeepFresh url={`/api/projects/${projectId}/version`} version={project.updatedAt} />
       <PageHeader icon={Settings} accent="orange" title="Project settings" />
       <div className="flex max-w-2xl flex-col gap-6">
         <Card title="Details">

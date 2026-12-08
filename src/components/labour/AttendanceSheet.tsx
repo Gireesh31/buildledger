@@ -99,7 +99,7 @@ export function AttendanceSheet({ projectId, workers, attendance, canEdit }: Att
                     title={option.label}
                     disabled={!canEdit}
                     onClick={() => setMark(worker.id, option.value)}
-                    className={`h-9 w-9 rounded-lg border text-sm font-semibold transition-all duration-150 active:scale-90 ${
+                    className={`h-9 w-9 rounded-lg border text-sm font-semibold transition duration-150 active:scale-90 ${
                       selected ? SELECTED_STYLES[option.value] : "border-foreground/15 text-foreground/70 hover:bg-brand-soft"
                     }`}
                   >

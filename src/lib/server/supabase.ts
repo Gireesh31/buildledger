@@ -1,13 +1,13 @@
 import { createClient, type PostgrestError, type SupabaseClient } from "@supabase/supabase-js";
-import { connection } from "next/server";
+import { io } from "next/cache";
 
 // All data lives in Supabase (Postgres + Storage). Only this server talks to it, using the
 // secret key; the tables have row-level security on with no policies, so public keys get nothing.
 let client: SupabaseClient | undefined;
 
-/** The server-side Supabase client. Marks the caller as request-time so data is never prerendered. */
+/** The server-side Supabase client. Marks the caller as request-time, so data is never built into the site. */
 export async function db(): Promise<SupabaseClient> {
-  await connection();
+  await io();
   if (!client) {
     const url = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SECRET_KEY;

@@ -1,11 +1,11 @@
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { getCollection, optionLabel } from "@/lib/collections";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
-import { computeLedger, LEDGER_COLLECTIONS, unpaidBills } from "@/lib/ledger";
-import { loadCollections, loadProject, useLoad, useProjectId } from "../../../src/data";
+import { computeLedger, unpaidBills } from "@/lib/ledger";
+import { useProjectData, useProjectId } from "../../../src/data";
 import { Text } from "../../../src/text";
 import { colors, radius } from "../../../src/theme";
 import { Card, Empty, Loading, Message, Screen } from "../../../src/ui";
@@ -24,10 +24,11 @@ export default function Dues() {
   // Tapping the other Overview tile later opens this screen again with a new "show".
   useEffect(() => setShow(params.show === "workers" ? "workers" : "bills"), [params.show]);
 
-  const { data, error, refreshing, onRefresh } = useLoad(async () => {
-    const [project, records] = await Promise.all([loadProject(id), loadCollections(id, LEDGER_COLLECTIONS)]);
-    return { ledger: computeLedger({ project, ...records }), bills: unpaidBills(records.materials, records.transport) };
-  }, `dues:${id}`);
+  const { data: saved, error, refreshing, onRefresh } = useProjectData(id);
+  const data = useMemo(
+    () => saved && { ledger: computeLedger({ project: saved.project, ...saved.records }), bills: unpaidBills(saved.records.materials, saved.records.transport) },
+    [saved],
+  );
   if (!data) return error ? <Screen onRefresh={onRefresh}><Message text={error} /></Screen> : <Loading />;
 
   const { ledger, bills } = data;

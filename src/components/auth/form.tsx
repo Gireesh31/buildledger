@@ -48,7 +48,7 @@ export function SubmitButton({ pending, children }: { pending: boolean; children
     <button
       type="submit"
       disabled={pending}
-      className="mt-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-all hover:bg-brand-strong active:scale-[0.97] disabled:opacity-50"
+      className="mt-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-strong active:scale-[0.97] disabled:opacity-50"
     >
       {pending ? "Please wait…" : children}
     </button>

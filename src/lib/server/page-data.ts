@@ -1,22 +1,17 @@
 import { notFound, redirect } from "next/navigation";
-import { isFeatureOn, type FeatureKey } from "@/lib/app-config";
+import { applyAppConfig, isFeatureOn, type FeatureKey } from "@/lib/app-config";
 import { getCollection, type CollectionName, type Option } from "@/lib/collections";
 import type { LedgerRecord } from "@/lib/types";
-import { getProjectAccess } from "./access";
-import { loadAppConfig } from "./app-settings";
+import { pageAccess } from "./page-cache";
 import { getCurrentUser } from "./session";
 
-/** For project pages: the signed-in user's access, or a 404. */
-export async function requirePageAccess(projectId: string) {
-  const access = await getProjectAccess(projectId);
+/** For project pages: the signed-in user's access, or a 404. Also for a section an admin has switched off (`feature`). */
+export async function requirePageAccess(projectId: string, feature?: FeatureKey) {
+  const { access, config } = await pageAccess(projectId);
   if (!access) notFound();
+  applyAppConfig(config);
+  if (feature && !isFeatureOn(feature)) notFound();
   return access;
-}
-
-/** For pages of a section an admin can switch off: a 404 while it's off. */
-export async function requireFeature(key: FeatureKey) {
-  await loadAppConfig();
-  if (!isFeatureOn(key)) notFound();
 }
 
 /** Dropdown options for referenced records, e.g. { workers: [{ value: id, label: name }] }. */

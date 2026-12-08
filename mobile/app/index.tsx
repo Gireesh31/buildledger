@@ -1,31 +1,34 @@
 import { router } from "expo-router";
 import { Building2, ChevronRight, Plus, ShieldCheck, UserRound } from "lucide-react-native";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "../src/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { formatINR, formatINRCompact } from "@/lib/format";
-import { addLedgers, computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
+import { addLedgers, computeLedger } from "@/lib/ledger";
 import type { Project, ProjectRole } from "@/lib/types";
 import { projectStatuses } from "@/lib/validation";
-import { api } from "../src/api";
 import { afterWelcome, useAuth } from "../src/auth";
-import { loadCollections, useLoad } from "../src/data";
+import { useHome, type ProjectData } from "../src/data";
 import { colors, fonts } from "../src/theme";
 import { VerifyEmailCard } from "../src/VerifyEmailCard";
 import { Announcements } from "../src/Announcements";
 import { ConstructionScene } from "../src/construction-scene";
 import { Badge, Button, Empty, Eyebrow, FadeIn, Glow, HazardTape, Loading, Message, PressableScale, Screen, SectionTitle, StatTile, styles, TileGrid } from "../src/ui";
 
+/** Each project's totals, worked out once per saved copy. */
+const ledgers = new WeakMap<ProjectData, ReturnType<typeof computeLedger>>();
+function ledgerOf(entry: ProjectData) {
+  let ledger = ledgers.get(entry);
+  if (!ledger) ledgers.set(entry, (ledger = computeLedger({ project: entry.project, ...entry.records })));
+  return ledger;
+}
+
 /** Home: every project you own or were invited to, with what's been spent. */
 export default function Dashboard() {
   const { user } = useAuth();
-  const { data, error, refreshing, onRefresh } = useLoad(async () => {
-    const accessible = await api<{ project: Project; role: ProjectRole }[]>("/api/projects");
-    return Promise.all(
-      accessible.map(async ({ project, role }) => ({ project, role, ledger: computeLedger({ project, ...(await loadCollections(project.id, LEDGER_COLLECTIONS)) }) })),
-    );
-  }, `home`);
+  const { projects, error, refreshing, onRefresh } = useHome();
+  const data = projects?.map((entry) => ({ project: entry.project, role: entry.project.role, ledger: ledgerOf(entry) }));
 
   // Coming from "Get started" on the welcome screen.
   useEffect(() => {
@@ -36,7 +39,9 @@ export default function Dashboard() {
 
   const insets = useSafeAreaInsets();
   const first = user?.firstName || user?.name.split(" ")[0] || "";
-  const totals = addLedgers((data ?? []).map((r) => r.ledger));
+  const versions = projects?.map((p) => p.project.id + p.project.updatedAt).join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the versions say when the projects changed
+  const totals = useMemo(() => addLedgers((data ?? []).map((r) => r.ledger)), [versions]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>

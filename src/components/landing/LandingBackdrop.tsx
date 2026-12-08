@@ -1,3 +1,4 @@
+import { Animate, AnimateTransform } from "@/components/ui/SvgMotion";
 import type { CSSProperties } from "react";
 
 const EASE = "0.45 0 0.55 1";
@@ -38,17 +39,17 @@ function MarginCrane() {
       <g>
         <rect x="-7" y="70" width="14" height="5" className="bd-weight" />
         <line x1="0" y1="75" x2="0" y2="250" className="bd-line bd-thin">
-          <animate attributeName="y2" values="250;180;180;250;250" keyTimes="0;0.3;0.6;0.85;1" dur="16s" repeatCount="indefinite" />
+          <Animate attributeName="y2" values="250;180;180;250;250" keyTimes="0;0.3;0.6;0.85;1" dur="16s" repeatCount="indefinite" />
         </line>
         <g>
           <g>
             <path d="M0,252 L-30,262 M0,252 L30,262" className="bd-line bd-thin" />
             <IBeam x={-40} y={262} w={80} />
-            <animateTransform attributeName="transform" type="rotate" values="-4 0 252;4 0 252;-4 0 252" dur="5s" repeatCount="indefinite" calcMode="spline" keySplines={`${EASE};${EASE}`} />
+            <AnimateTransform attributeName="transform" type="rotate" values="-4 0 252;4 0 252;-4 0 252" dur="5s" repeatCount="indefinite" calcMode="spline" keySplines={`${EASE};${EASE}`} />
           </g>
-          <animateTransform attributeName="transform" type="translate" values="0 0;0 -70;0 -70;0 0;0 0" keyTimes="0;0.3;0.6;0.85;1" dur="16s" repeatCount="indefinite" />
+          <AnimateTransform attributeName="transform" type="translate" values="0 0;0 -70;0 -70;0 0;0 0" keyTimes="0;0.3;0.6;0.85;1" dur="16s" repeatCount="indefinite" />
         </g>
-        <animateTransform attributeName="transform" type="translate" values="200 0;200 0;100 0;100 0;200 0" keyTimes="0;0.3;0.6;0.85;1" dur="16s" repeatCount="indefinite" calcMode="spline" keySplines={`0 0 1 1;${EASE};0 0 1 1;${EASE}`} />
+        <AnimateTransform attributeName="transform" type="translate" values="200 0;200 0;100 0;100 0;200 0" keyTimes="0;0.3;0.6;0.85;1" dur="16s" repeatCount="indefinite" calcMode="spline" keySplines={`0 0 1 1;${EASE};0 0 1 1;${EASE}`} />
       </g>
     </svg>
   );
@@ -68,11 +69,11 @@ function Hoist() {
         <rect x="14" y="520" width="44" height="54" className="bd-fill bd-line" />
         <path d="M18,526 H54 V568 H18 Z M36,526 V568" className="bd-line bd-hair" />
         <rect x="14" y="520" width="44" height="6" className="bd-accent" />
-        <animateTransform attributeName="transform" type="translate" values="0 0;0 -440;0 -440;0 0;0 0" keyTimes="0;0.42;0.55;0.95;1" dur="20s" repeatCount="indefinite" calcMode="spline" keySplines={`${EASE};0 0 1 1;${EASE};0 0 1 1`} />
+        <AnimateTransform attributeName="transform" type="translate" values="0 0;0 -440;0 -440;0 0;0 0" keyTimes="0;0.42;0.55;0.95;1" dur="20s" repeatCount="indefinite" calcMode="spline" keySplines={`${EASE};0 0 1 1;${EASE};0 0 1 1`} />
       </g>
       <g>
         <rect x="80" y="40" width="10" height="30" className="bd-weight" />
-        <animateTransform attributeName="transform" type="translate" values="0 0;0 440;0 440;0 0;0 0" keyTimes="0;0.42;0.55;0.95;1" dur="20s" repeatCount="indefinite" calcMode="spline" keySplines={`${EASE};0 0 1 1;${EASE};0 0 1 1`} />
+        <AnimateTransform attributeName="transform" type="translate" values="0 0;0 440;0 440;0 0;0 0" keyTimes="0;0.42;0.55;0.95;1" dur="20s" repeatCount="indefinite" calcMode="spline" keySplines={`${EASE};0 0 1 1;${EASE};0 0 1 1`} />
       </g>
     </svg>
   );
@@ -93,7 +94,7 @@ function MixerDrum() {
           {Array.from({ length: 10 }, (_, i) => (
             <path key={i} d={`M${i * 30},10 l14,0 l-34,110 l-14,0 Z`} className="bd-band" />
           ))}
-          <animateTransform attributeName="transform" type="translate" values="-30 0;0 0" dur="1.4s" repeatCount="indefinite" />
+          <AnimateTransform attributeName="transform" type="translate" values="-30 0;0 0" dur="1.4s" repeatCount="indefinite" />
         </g>
       </g>
       <path d="M20,98 H230 M186,98 V60 H214 L230,80 V98" className="bd-line" />
@@ -102,7 +103,7 @@ function MixerDrum() {
           <circle cx={cx} cy="108" r="12" className="bd-fill bd-line" />
           <g>
             <path d={`M${cx - 7},108 H${cx + 7} M${cx},101 V115`} className="bd-line bd-thin" />
-            <animateTransform attributeName="transform" type="rotate" from={`0 ${cx} 108`} to={`360 ${cx} 108`} dur="2s" repeatCount="indefinite" />
+            <AnimateTransform attributeName="transform" type="rotate" from={`0 ${cx} 108`} to={`360 ${cx} 108`} dur="2s" repeatCount="indefinite" />
           </g>
         </g>
       ))}
@@ -128,11 +129,11 @@ function Digger() {
           <path d="M150,44 L160,48 L178,104 L168,108 Z" className="bd-fill bd-line" />
           <g>
             <path d="M166,104 L182,100 Q190,116 176,124 L162,120 Z" className="bd-accent" />
-            <animateTransform attributeName="transform" type="rotate" values={`-20 172 106;10 172 106;60 172 106;-10 172 106;-20 172 106`} keyTimes={kt} calcMode="spline" keySplines={spl} dur="6s" repeatCount="indefinite" />
+            <AnimateTransform attributeName="transform" type="rotate" values={`-20 172 106;10 172 106;60 172 106;-10 172 106;-20 172 106`} keyTimes={kt} calcMode="spline" keySplines={spl} dur="6s" repeatCount="indefinite" />
           </g>
-          <animateTransform attributeName="transform" type="rotate" values={`-20 154 48;0 154 48;18 154 48;26 154 48;-20 154 48`} keyTimes={kt} calcMode="spline" keySplines={spl} dur="6s" repeatCount="indefinite" />
+          <AnimateTransform attributeName="transform" type="rotate" values={`-20 154 48;0 154 48;18 154 48;26 154 48;-20 154 48`} keyTimes={kt} calcMode="spline" keySplines={spl} dur="6s" repeatCount="indefinite" />
         </g>
-        <animateTransform attributeName="transform" type="rotate" values={`-6 108 96;8 108 96;6 108 96;-10 108 96;-6 108 96`} keyTimes={kt} calcMode="spline" keySplines={spl} dur="6s" repeatCount="indefinite" />
+        <AnimateTransform attributeName="transform" type="rotate" values={`-6 108 96;8 108 96;6 108 96;-10 108 96;-6 108 96`} keyTimes={kt} calcMode="spline" keySplines={spl} dur="6s" repeatCount="indefinite" />
       </g>
     </svg>
   );

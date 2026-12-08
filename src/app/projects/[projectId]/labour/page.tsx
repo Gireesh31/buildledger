@@ -1,5 +1,6 @@
 import { Users } from "lucide-react";
 import type { Metadata } from "next";
+import { KeepFresh } from "@/components/layout/KeepFresh";
 import { ExportPdfButton } from "@/components/reports/ExportPdfButtons";
 import { AttendanceSheet } from "@/components/labour/AttendanceSheet";
 import { RecordManager } from "@/components/records/RecordManager";
@@ -8,16 +9,15 @@ import { getCollection, isTeam, optionLabel } from "@/lib/collections";
 import { formatINR, formatNumber } from "@/lib/format";
 import { computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
 import { canWrite } from "@/lib/server/access";
-import { requireFeature, requirePageAccess } from "@/lib/server/page-data";
-import { loadRecords } from "@/lib/server/record-store";
+import { requirePageAccess } from "@/lib/server/page-data";
+import { pageRecords } from "@/lib/server/page-cache";
 
 export const metadata: Metadata = { title: "Labour" };
 
 export default async function LabourPage({ params }: PageProps<"/projects/[projectId]/labour">) {
   const { projectId } = await params;
   // The data loads alongside the access check (it's only shown once that passes), not after it.
-  const [{ project, role }, records] = await Promise.all([requirePageAccess(projectId), loadRecords(projectId, LEDGER_COLLECTIONS)]);
-  await requireFeature("labour");
+  const [{ project, role }, records] = await Promise.all([requirePageAccess(projectId, "labour"), pageRecords(projectId, LEDGER_COLLECTIONS)]);
   const { workerDues, labourCost } = computeLedger({ project, ...records });
   const tradeField = getCollection("workers").fields.find((f) => f.name === "trade")!;
   const editable = canWrite(role);
@@ -26,6 +26,7 @@ export default async function LabourPage({ params }: PageProps<"/projects/[proje
 
   return (
     <div className="flex flex-col gap-8">
+      <KeepFresh url={`/api/projects/${projectId}/version`} version={project.updatedAt} />
       <PageHeader
         icon={Users}
         accent="green"

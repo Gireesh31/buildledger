@@ -138,7 +138,7 @@ export function AnnouncementBar({ announcements }: { announcements: Announcement
                     onClick={() => setIndex(i)}
                     aria-label={`Show announcement ${i + 1}`}
                     aria-current={a.id === current.id}
-                    className={`h-1.5 rounded-full transition-all ${a.id === current.id ? "w-5 bg-brand" : "w-1.5 bg-foreground/25 hover:bg-foreground/40"}`}
+                    className={`h-1.5 rounded-full transition ${a.id === current.id ? "w-5 bg-brand" : "w-1.5 bg-foreground/25 hover:bg-foreground/40"}`}
                   />
                 ))}
                 <button type="button" onClick={() => go(1)} className="rounded-md p-1 text-foreground/60 hover:bg-foreground/10" aria-label="Next announcement">

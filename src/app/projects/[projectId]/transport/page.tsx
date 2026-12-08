@@ -6,27 +6,27 @@ import { PageHeader, StatTile } from "@/components/ui/primitives";
 import { formatINR, formatNumber } from "@/lib/format";
 import { addMoney, balanceDue, outstandingBills } from "@/lib/ledger";
 import { canWrite } from "@/lib/server/access";
-import { listAttachments } from "@/lib/server/attachment-store";
-import { requireFeature, requirePageAccess } from "@/lib/server/page-data";
-import { listRecords } from "@/lib/server/record-store";
+import { KeepFresh } from "@/components/layout/KeepFresh";
+import { requirePageAccess } from "@/lib/server/page-data";
+import { pageAttachments, pageRecords } from "@/lib/server/page-cache";
 
 export const metadata: Metadata = { title: "Transport" };
 
 export default async function TransportPage({ params }: PageProps<"/projects/[projectId]/transport">) {
   const { projectId } = await params;
   // The data loads alongside the access check (it's only shown once that passes), not after it.
-  const [{ project, role }, vehicles, attachments] = await Promise.all([
-    requirePageAccess(projectId),
-    listRecords("transport", projectId),
-    listAttachments(projectId),
+  const [{ project, role }, { transport: vehicles }, attachments] = await Promise.all([
+    requirePageAccess(projectId, "transport"),
+    pageRecords(projectId, ["transport"]),
+    pageAttachments(projectId),
   ]);
-  await requireFeature("transport");
   const total = addMoney(vehicles.map((v) => Number(v.amount) || 0));
   const due = outstandingBills(vehicles);
   const hours = vehicles.reduce((s, v) => s + (v.chargeType === "hourly" && typeof v.hours === "number" ? v.hours : 0), 0);
 
   return (
     <div className="flex flex-col gap-6">
+      <KeepFresh url={`/api/projects/${projectId}/version`} version={project.updatedAt} />
       <PageHeader
         icon={Truck}
         accent="violet"

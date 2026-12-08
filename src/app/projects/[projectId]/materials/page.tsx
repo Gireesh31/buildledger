@@ -6,25 +6,26 @@ import { PageHeader, StatTile } from "@/components/ui/primitives";
 import { formatINR } from "@/lib/format";
 import { addMoney, balanceDue, outstandingBills } from "@/lib/ledger";
 import { canWrite } from "@/lib/server/access";
-import { listAttachments } from "@/lib/server/attachment-store";
+import { KeepFresh } from "@/components/layout/KeepFresh";
 import { requirePageAccess } from "@/lib/server/page-data";
-import { listRecords } from "@/lib/server/record-store";
+import { pageAttachments, pageRecords } from "@/lib/server/page-cache";
 
 export const metadata: Metadata = { title: "Materials" };
 
 export default async function MaterialsPage({ params }: PageProps<"/projects/[projectId]/materials">) {
   const { projectId } = await params;
   // The data loads alongside the access check (it's only shown once that passes), not after it.
-  const [{ project, role }, materials, attachments] = await Promise.all([
+  const [{ project, role }, { materials }, attachments] = await Promise.all([
     requirePageAccess(projectId),
-    listRecords("materials", projectId),
-    listAttachments(projectId),
+    pageRecords(projectId, ["materials"]),
+    pageAttachments(projectId),
   ]);
   const spent = addMoney(materials.map((m) => Number(m.amount) || 0));
   const due = outstandingBills(materials);
 
   return (
     <div className="flex flex-col gap-6">
+      <KeepFresh url={`/api/projects/${projectId}/version`} version={project.updatedAt} />
       <PageHeader
         icon={Package}
         accent="amber"

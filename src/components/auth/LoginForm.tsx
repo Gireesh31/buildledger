@@ -34,8 +34,9 @@ export function LoginForm({ google = false }: { google?: boolean }) {
       setPending(false);
       return;
     }
-    router.push(next);
+    // First drop the pages prepared while signed out, then open the signed-in one.
     router.refresh();
+    router.push(next);
   }
 
   return (

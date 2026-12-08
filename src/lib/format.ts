@@ -1,6 +1,9 @@
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 const inrPrecise = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+// Made once and reused: toLocaleDateString builds a new one every time, which is slow on phones.
+const dayMonthYear = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" });
+const monthYear = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric" });
 
 /** ₹12,34,567 (Indian digit grouping). */
 export function formatINR(value: number | undefined, precise = false): string {
@@ -30,13 +33,13 @@ export function formatDate(value: string | undefined): string {
   const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    : dayMonthYear.format(date);
 }
 
 /** Oct 2026, from a YYYY-MM key */
 export function formatMonth(key: string): string {
   const [year, month] = key.split("-").map(Number);
-  return new Date(year, month - 1, 1).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+  return monthYear.format(new Date(year, month - 1, 1));
 }
 
 /** Today's date as YYYY-MM-DD in the viewer's time zone. */

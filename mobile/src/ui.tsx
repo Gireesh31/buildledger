@@ -1,4 +1,5 @@
-import { Children, useEffect, useRef, useState, type ReactNode } from "react";
+import { useFocusEffect } from "expo-router";
+import { Children, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -28,9 +29,9 @@ const native = Platform.OS !== "web";
 export function FadeIn({ children, delay = 0, style }: { children: ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(progress, { toValue: 1, duration: 380, delay, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start();
+    Animated.timing(progress, { toValue: 1, duration: 160, delay, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start();
   }, [progress, delay]);
-  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [14, 0] });
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [6, 0] });
   return <Animated.View style={[style, { opacity: progress, transform: [{ translateY }] }]}>{children}</Animated.View>;
 }
 
@@ -62,7 +63,7 @@ export function Screen({ children, refreshing, onRefresh, animate = true }: { ch
     >
       {animate
         ? items.map((child, i) => (
-            <FadeIn key={(child as { key?: string }).key ?? i} delay={Math.min(i, 8) * 55}>
+            <FadeIn key={(child as { key?: string }).key ?? i}>
               {child}
             </FadeIn>
           ))
@@ -294,10 +295,12 @@ export function Glow(_props: { top?: number; right?: number }) {
   return null;
 }
 
-/** A 0 → 1 value that repeats forever (or stays still when the phone asks for reduced motion). */
-export function useLoop(duration: number) {
-  const value = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
+/** A 0 → 1 value that repeats while its screen is in front (or stays still when the phone asks for reduced motion). */
+export function useLoop(duration: number, still?: number) {
+  // `still`: where to stand, 0 to 1, for a drawing that does not move.
+  const value = useRef(new Animated.Value(still ?? 0)).current;
+  useFocusEffect(useCallback(() => {
+    if (still !== undefined) return;
     let loop: Animated.CompositeAnimation | undefined;
     let cancelled = false;
     AccessibilityInfo.isReduceMotionEnabled()
@@ -311,7 +314,7 @@ export function useLoop(duration: number) {
       cancelled = true;
       loop?.stop();
     };
-  }, [value, duration]);
+  }, [value, duration, still]));
   return value;
 }
 

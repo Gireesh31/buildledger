@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { featureOff } from "@/lib/server/app-settings";
 import { requireProjectAccess } from "@/lib/server/access";
+import { updateProject } from "@/lib/server/project-store";
 import { deleteAttachment, getAttachment, readAttachmentFile } from "@/lib/server/attachment-store";
 
 type Context = RouteContext<"/api/projects/[projectId]/files/[fileId]">;
@@ -31,7 +32,9 @@ export async function DELETE(_request: Request, { params }: Context) {
   if (!result.ok) return result.response;
   const off = await featureOff("files");
   if (off) return off;
-  return (await deleteAttachment(projectId, fileId))
+  const deleted = await deleteAttachment(projectId, fileId);
+  await updateProject(projectId, {}); // so pages already open elsewhere see the change
+  return deleted
     ? new NextResponse(null, { status: 204 })
     : NextResponse.json({ error: "File not found." }, { status: 404 });
 }

@@ -1,12 +1,13 @@
 import { ArrowRight, ReceiptText, Users } from "lucide-react";
 import type { Metadata } from "next";
+import { KeepFresh } from "@/components/layout/KeepFresh";
 import Link from "next/link";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { optionLabel, getCollection } from "@/lib/collections";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
 import { computeLedger, LEDGER_COLLECTIONS, unpaidBills } from "@/lib/ledger";
 import { requirePageAccess } from "@/lib/server/page-data";
-import { loadRecords } from "@/lib/server/record-store";
+import { pageRecords } from "@/lib/server/page-cache";
 
 export const metadata: Metadata = { title: "Dues" };
 
@@ -17,7 +18,7 @@ export const metadata: Metadata = { title: "Dues" };
 export default async function DuesPage({ params, searchParams }: PageProps<"/projects/[projectId]/dues">) {
   const { projectId } = await params;
   const show = (await searchParams).show === "workers" ? "workers" : "bills";
-  const [{ project }, records] = await Promise.all([requirePageAccess(projectId), loadRecords(projectId, LEDGER_COLLECTIONS)]);
+  const [{ project }, records] = await Promise.all([requirePageAccess(projectId), pageRecords(projectId, LEDGER_COLLECTIONS)]);
   const ledger = computeLedger({ project, ...records });
   const bills = unpaidBills(records.materials, records.transport);
   const owed = ledger.workerDues.filter((w) => w.due > 0);
@@ -45,6 +46,7 @@ export default async function DuesPage({ params, searchParams }: PageProps<"/pro
 
   return (
     <div className="flex flex-col gap-6">
+      <KeepFresh url={`/api/projects/${projectId}/version`} version={project.updatedAt} />
       <PageHeader icon={ReceiptText} accent="rose" title="Dues" description="Bills not fully paid and wages still owed on this project." />
 
       <div className="flex gap-3">

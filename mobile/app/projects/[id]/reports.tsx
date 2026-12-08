@@ -4,11 +4,10 @@ import type { CollectionName } from "@/lib/collections";
 import { Alert, ScrollView, View } from "react-native";
 import { Text } from "../../../src/text";
 import { formatDate, formatINR, formatNumber, todayISO } from "@/lib/format";
-import { LEDGER_COLLECTIONS } from "@/lib/ledger";
 import { buildPeriodReport, type PeriodMode } from "@/lib/period-report";
 import { buildReportData } from "@/lib/report-data";
 import { errorMessage } from "../../../src/api";
-import { loadCollections, loadProject, useLoad, useProjectId } from "../../../src/data";
+import { useProjectData, useProjectId } from "../../../src/data";
 import { DateInput } from "../../../src/inputs";
 import { shareCollectionPdf, sharePeriodReportPdf } from "../../../src/reportPdf";
 import { colors } from "../../../src/theme";
@@ -38,10 +37,8 @@ function periodLabel(mode: PeriodMode, from: string, to: string) {
 /** The website's period report (shared code), with a PDF to share from the phone. */
 export default function Reports() {
   const id = useProjectId();
-  const { data: loaded, error, refreshing, onRefresh } = useLoad(async () => {
-    const [project, records] = await Promise.all([loadProject(id), loadCollections(id, LEDGER_COLLECTIONS)]);
-    return { project, data: buildReportData(project, records) };
-  }, `reports:${id}`);
+  const { data: saved, error, refreshing, onRefresh } = useProjectData(id);
+  const loaded = useMemo(() => saved && { project: saved.project, data: buildReportData(saved.project, saved.records) }, [saved]);
   const [mode, setMode] = useState<PeriodMode>("total");
   const [date, setDate] = useState(todayISO());
   const [endDate, setEndDate] = useState(todayISO());

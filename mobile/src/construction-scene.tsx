@@ -8,15 +8,15 @@ const window = "rgba(253, 186, 140, 0.55)";
 /**
  * A small building site that lives along the bottom of the dark headers: a tower crane whose
  * trolley runs along the jib while the hook lowers and lifts a load, a building rising floor by
- * floor, and a blinking warning light. Purely decorative, and still when Reduce Motion is on.
+ * floor, and a blinking warning light. Purely decorative; it stands still with `still` and when Reduce Motion is on.
  * `size` scales the whole scene (1 = 120px tall).
  */
-export function ConstructionScene({ size = 1, style }: { size?: number; style?: object }) {
+export function ConstructionScene({ size = 1, style, still = false }: { size?: number; style?: object; still?: boolean }) {
   const u = (n: number) => n * size;
-  const travel = useLoop(7000); // trolley along the jib and back
-  const lift = useLoop(3500); // hook down and up
-  const rise = useLoop(9000); // the building grows, then starts again
-  const blink = useLoop(1400);
+  const travel = useLoop(7000, still ? 0.3 : undefined); // trolley along the jib and back
+  const lift = useLoop(3500, still ? 0.2 : undefined); // hook down and up
+  const rise = useLoop(9000, still ? 0.85 : undefined); // the building grows, then starts again
+  const blink = useLoop(1400, still ? 0 : undefined);
 
   const trolleyX = travel.interpolate({ inputRange: [0, 0.5, 1], outputRange: [u(18), u(108), u(18)] });
   // Native-driven animations can't change height, so the cable stretches (scaleY from its top)

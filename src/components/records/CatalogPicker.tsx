@@ -1,7 +1,6 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
-import { stagger } from "@/components/ui/primitives";
 import { catalogCards, catalogOptions, stepCount, type Catalog, type CatalogItem } from "@/lib/catalogs";
 
 interface CatalogPickerProps {
@@ -51,7 +50,7 @@ export function CatalogPicker({ catalog, items, onChange, onPick, onRemove }: Ca
     <section aria-label={catalog.prompt}>
       <p className="mb-2 text-sm font-medium text-foreground/80">{catalog.prompt}</p>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {catalogCards(catalog).map((item, i) => {
+        {catalogCards(catalog).map((item) => {
           const index = indexOf(item);
           const isChosen = index !== -1;
           const count = isChosen ? Number(items[index][catalog.countField]) || 0 : 0;
@@ -59,17 +58,16 @@ export function CatalogPicker({ catalog, items, onChange, onPick, onRemove }: Ca
           return (
             <li
               key={item.value}
-              className={`group/card animate-fade-up flex flex-col items-center gap-1.5 rounded-xl border p-2 text-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+              className={`group/card flex flex-col items-center gap-1.5 rounded-xl border p-2 text-center transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                 isChosen ? "border-brand bg-brand-soft" : "border-foreground/[0.08] bg-surface hover:border-brand/40"
               }`}
-              style={stagger(i, 30)}
             >
               <button type="button" onClick={() => select(item)} className="flex w-full flex-col items-center gap-1" aria-label={`Choose ${label}`}>
                 <span className="product-stage block aspect-[4/3] w-full overflow-hidden rounded-xl">
                   {/* Background-free product cut-outs on a studio backdrop; a plain img avoids the image optimiser. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={item.image}
+                    src={item.image.replace("/photos/", "/photos/small/")}
                     alt=""
                     width={400}
                     height={300}
@@ -87,7 +85,7 @@ export function CatalogPicker({ catalog, items, onChange, onPick, onRemove }: Ca
                   onClick={() => change(item, -1)}
                   disabled={count === 0}
                   aria-label={`Less ${label}`}
-                  className="flex h-6 w-6 items-center justify-center rounded-full border border-foreground/15 transition-all hover:border-brand hover:text-brand active:scale-90 disabled:opacity-30"
+                  className="flex h-6 w-6 items-center justify-center rounded-full border border-foreground/15 transition hover:border-brand hover:text-brand active:scale-90 disabled:opacity-30"
                 >
                   <Minus className="h-3 w-3" />
                 </button>
@@ -98,7 +96,7 @@ export function CatalogPicker({ catalog, items, onChange, onPick, onRemove }: Ca
                   type="button"
                   onClick={() => change(item, 1)}
                   aria-label={`More ${label}`}
-                  className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-white transition-all hover:bg-brand-strong active:scale-90"
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-white transition hover:bg-brand-strong active:scale-90"
                 >
                   <Plus className="h-3 w-3" />
                 </button>

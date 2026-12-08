@@ -1,11 +1,12 @@
 import { ArrowRight, Images, IndianRupee, type LucideIcon, NotebookPen, Package, PiggyBank, ReceiptText, Ruler, Truck, Users, Wallet } from "lucide-react";
 import Link from "next/link";
+import { KeepFresh } from "@/components/layout/KeepFresh";
 import { BudgetMeter, Card, EmptyState, IconChip, stagger, StatTile, type Accent } from "@/components/ui/primitives";
 import { choiceLabel, getCollection, optionLabel } from "@/lib/collections";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
 import { computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
 import { requirePageAccess } from "@/lib/server/page-data";
-import { listRecords, loadRecords } from "@/lib/server/record-store";
+import { pageRecords } from "@/lib/server/page-cache";
 
 const QUICK_ADD: { href: string; label: string; icon: LucideIcon; accent: Accent }[] = [
   { href: "materials", label: "Material", icon: Package, accent: "amber" },
@@ -18,10 +19,10 @@ const QUICK_ADD: { href: string; label: string; icon: LucideIcon; accent: Accent
 export default async function ProjectOverviewPage({ params }: PageProps<"/projects/[projectId]">) {
   const { projectId } = await params;
   // The data loads alongside the access check (it's only shown once that passes), not after it.
-  const [{ project }, records, logs] = await Promise.all([
+  const [{ project }, records, { dailyLogs: logs }] = await Promise.all([
     requirePageAccess(projectId),
-    loadRecords(projectId, LEDGER_COLLECTIONS),
-    listRecords("dailyLogs", projectId),
+    pageRecords(projectId, LEDGER_COLLECTIONS),
+    pageRecords(projectId, ["dailyLogs"]),
   ]);
   const ledger = computeLedger({ project, ...records });
 
@@ -36,6 +37,7 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
 
   return (
     <div className="flex flex-col gap-6">
+      <KeepFresh url={`/api/projects/${projectId}/version`} version={project.updatedAt} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatTile
           index={0}
@@ -113,7 +115,7 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
           ) : (
             <ul className="divide-y divide-foreground/[0.07]">
               {recentMaterials.map((m, i) => (
-                <li key={m.id} className="animate-fade-up flex items-center justify-between gap-3 py-2.5 text-sm" style={stagger(i, 50)}>
+                <li key={m.id} className="animate-fade-up flex items-center justify-between gap-3 py-2.5 text-sm" style={stagger(i)}>
                   <div className="flex min-w-0 items-center gap-3">
                     <IconChip icon={Package} accent="amber" size="sm" />
                     <div className="min-w-0">
@@ -139,7 +141,7 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
                   key={href}
                   href={`${base}/${href}`}
                   className="animate-fade-up lift flex items-center gap-2 rounded-xl border border-foreground/[0.07] px-3 py-2.5 font-medium hover:border-brand/30"
-                  style={stagger(i, 40)}
+                  style={stagger(i)}
                 >
                   <IconChip icon={icon} accent={accent} size="sm" />
                   {label}
@@ -172,7 +174,7 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
         >
           <ul className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
             {ledger.byCategory.map((c, i) => (
-              <li key={c.key} className="animate-fade-up" style={stagger(i, 40)}>
+              <li key={c.key} className="animate-fade-up" style={stagger(i)}>
                 <div className="flex justify-between">
                   <span>{c.label}</span>
                   <span className="font-medium tabular-nums">{formatINR(c.amount)}</span>

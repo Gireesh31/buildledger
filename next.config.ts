@@ -12,11 +12,11 @@ const nextConfig: NextConfig = {
       { source: "/preview/:path*", destination: "/", permanent: false },
     ];
   },
-  partialPrefetching: true,
-  experimental: {
-    // The stylesheet (~16 KB) goes inside the page instead of a separate request that holds up the first paint.
-    inlineCss: true,
+  // The product photos and drawings rarely change: phones keep them instead of asking again on every visit.
+  async headers() {
+    return [{ source: "/photos/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=31536000" }] }];
   },
+  partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {

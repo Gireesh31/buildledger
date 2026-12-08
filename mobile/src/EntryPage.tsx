@@ -3,7 +3,8 @@ import { useState, type ReactNode } from "react";
 import type { CatalogName } from "@/lib/catalogs";
 import { getCollection, type CollectionName } from "@/lib/collections";
 import type { LedgerRecord } from "@/lib/types";
-import { canWrite, loadProject, loadRecords, useLoad, useProjectId } from "./data";
+import { LEDGER_COLLECTIONS } from "@/lib/ledger";
+import { canWrite, loadRecords, useLoad, useProjectData, useProjectId } from "./data";
 import { RecordForm } from "./RecordForm";
 import { RecordList, type Extra } from "./RecordList";
 import { colors } from "./theme";
@@ -32,10 +33,16 @@ export function EntryPage({
 }) {
   const id = useProjectId();
   const def = getCollection(collection);
-  const { data, error, refreshing, reload, onRefresh } = useLoad(async () => {
-    const [project, records] = await Promise.all([loadProject(id), loadRecords(id, collection)]);
-    return { project, records };
-  }, `entry:${collection}:${id}`);
+  const shared = useProjectData(id);
+  // Materials, labour and transport are in the project's shared copy; the daily log has its own.
+  const inShared = LEDGER_COLLECTIONS.find((name) => name === collection);
+  const own = useLoad(async () => (inShared ? null : await loadRecords(id, collection)), inShared ? undefined : `entry:${collection}:${id}`);
+  const records = inShared ? shared.data?.records[inShared] : own.data;
+  const data = shared.data && records ? { project: shared.data.project, records } : undefined;
+  const error = shared.error ?? own.error;
+  const refreshing = shared.refreshing || own.refreshing;
+  const reload = async (pull = false) => void (await Promise.all([shared.reload(pull), inShared ? null : own.reload(pull)]));
+  const onRefresh = () => reload(true);
   const [showSaved, setShowSaved] = useState(false);
   const [savedNote, setSavedNote] = useState<string | null>(null);
 

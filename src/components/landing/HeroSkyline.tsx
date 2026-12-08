@@ -1,3 +1,5 @@
+import { Animate, AnimateTransform } from "@/components/ui/SvgMotion";
+
 const GROUND = 296;
 const FLOOR = 26;
 const BUILD = "18s"; // one full rise of the frame
@@ -22,12 +24,12 @@ function Storey({ x, w, level, cols, appear }: { x: number; w: number; level: nu
   // Each storey appears in turn, the whole frame holds, then the cycle starts over.
   const keyTimes = `0;${appear};${appear + 0.03};0.9;0.96;1`;
   return (
-    <g opacity="0">
+    <g>
       <rect x={x} y={y} width={w} height={FLOOR} className="sky-fill" />
       <path d={`M${x - 4},${y} H${x + w + 4} ${Array.from({ length: cols + 1 }, (_, i) => `M${x + i * pitch},${y} V${y + FLOOR}`).join(" ")}`} className="sky-line" />
       {Array.from({ length: cols }, (_, i) => (i + level) % 3 !== 0 && <rect key={i} x={x + i * pitch + 5} y={y + 7} width={pitch - 10} height={FLOOR - 13} className="sky-window" />)}
-      <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes={keyTimes} dur={BUILD} repeatCount="indefinite" />
-      <animateTransform attributeName="transform" type="translate" values="0 -10;0 -10;0 0;0 0;0 0;0 -10" keyTimes={keyTimes} dur={BUILD} repeatCount="indefinite" />
+      <Animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes={keyTimes} dur={BUILD} repeatCount="indefinite" />
+      <AnimateTransform attributeName="transform" type="translate" values="0 -10;0 -10;0 0;0 0;0 0;0 -10" keyTimes={keyTimes} dur={BUILD} repeatCount="indefinite" />
     </g>
   );
 }
@@ -49,7 +51,7 @@ function Finished({ x, w, h, rows, cols }: { x: number; w: number; h: number; ro
 /**
  * Line-drawn construction skyline (landing hero, dashboard, project header): a frame going up storey by storey,
  * a tower crane lifting a precast panel up onto it, a second crane slewing over another site,
- * and finished blocks either side. Pure SVG animation, frozen for reduced motion via CSS.
+ * and finished blocks either side. Pure SVG, still on phones (see SvgMotion).
  */
 // On phones, a close-up framed on the rising building, its crane and the tall tower beside it,
 // so the drawing stays legible instead of shrinking to a thin strip or cropping at random.
@@ -110,18 +112,18 @@ function SkylineSvg({ view, fit, className }: { view: string; fit: string; class
         <rect x="620" y="46" width="30" height="16" className="sky-weight" />
         <rect x="529" y="46" width="16" height="12" className="sky-accent" />
         <circle cx="552" cy="12" r="2.5" className="sky-beacon" />
-        <g>
+        <g transform="translate(275 0)">
           <rect x="-7" y="46" width="14" height="5" className="sky-weight" />
           <line x1="0" y1="51" x2="0" y2="270" className="sky-line sky-thin">
-            <animate attributeName="y2" values="270;55;55;75;75;270" keyTimes="0;0.3;0.55;0.7;0.85;1" dur="14s" repeatCount="indefinite" />
+            <Animate attributeName="y2" values="270;55;55;75;75;270" keyTimes="0;0.3;0.55;0.7;0.85;1" dur="14s" repeatCount="indefinite" />
           </line>
           <g>
             <rect x="-18" y="272" width="36" height="11" rx="1" className="sky-accent" />
             <path d="M0,270 L-15,272 M0,270 L15,272" className="sky-line sky-thin" />
-            <animateTransform attributeName="transform" type="translate" values="0 0;0 -215;0 -215;0 -195;0 -195;0 0" keyTimes="0;0.3;0.55;0.7;0.85;1" dur="14s" repeatCount="indefinite" />
-            <animate attributeName="opacity" values="1;1;0;0;1" keyTimes="0;0.72;0.76;0.98;1" dur="14s" repeatCount="indefinite" />
+            <AnimateTransform attributeName="transform" type="translate" values="0 0;0 -215;0 -215;0 -195;0 -195;0 0" keyTimes="0;0.3;0.55;0.7;0.85;1" dur="14s" repeatCount="indefinite" />
+            <Animate attributeName="opacity" values="1;1;0;0;1" keyTimes="0;0.72;0.76;0.98;1" dur="14s" repeatCount="indefinite" />
           </g>
-          <animateTransform attributeName="transform" type="translate" values="275 0;275 0;405 0;405 0;275 0;275 0" keyTimes="0;0.3;0.55;0.7;0.85;1" dur="14s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1;0 0 1 1" />
+          <AnimateTransform attributeName="transform" type="translate" values="275 0;275 0;405 0;405 0;275 0;275 0" keyTimes="0;0.3;0.55;0.7;0.85;1" dur="14s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1;0 0 1 1" />
         </g>
       </g>
 
@@ -146,7 +148,7 @@ function SkylineSvg({ view, fit, className }: { view: string; fit: string; class
             <rect x="-80" y="96" width="24" height="12" className="sky-weight" />
             <line x1="140" y1="96" x2="140" y2="170" className="sky-line sky-thin" />
             <rect x="130" y="170" width="20" height="8" className="sky-accent" />
-            <animateTransform attributeName="transform" type="scale" values="1 1;0.3 1;-0.6 1;0.3 1;1 1" dur="40s" repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" />
+            <AnimateTransform attributeName="transform" type="scale" values="1 1;0.3 1;-0.6 1;0.3 1;1 1" dur="40s" repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" />
           </g>
         </g>
         <circle cx="1242" cy="86" r="2.5" className="sky-beacon" />

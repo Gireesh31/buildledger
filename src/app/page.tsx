@@ -16,30 +16,37 @@ import { Landing } from "@/components/landing/Landing";
 import { SiteLoader } from "@/components/ui/SiteLoader";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { AppHeader } from "@/components/layout/AppHeader";
+import { KeepFresh } from "@/components/layout/KeepFresh";
 import { BudgetMeter, buttonClass, EmptyState, IconChip, stagger, StatTile, type Accent } from "@/components/ui/primitives";
 import { formatINR, formatINRCompact } from "@/lib/format";
-import { addLedgers, computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
-import { listAccessibleProjects } from "@/lib/server/access";
-import { listLiveAnnouncements, loadAppConfig } from "@/lib/server/app-settings";
-import { loadRecords } from "@/lib/server/record-store";
-import { getCurrentUser } from "@/lib/server/session";
-import type { User } from "@/lib/types";
+import { addLedgers, computeLedger } from "@/lib/ledger";
+import { applyAppConfig } from "@/lib/app-config";
+import { pageHome } from "@/lib/server/page-cache";
 import { projectStatuses } from "@/lib/validation";
 
 export default function Home() {
   return (
-    <>
-      <AppHeader />
-      <Suspense fallback={<DashboardSkeleton />}>
-        <HomeContent />
-      </Suspense>
-    </>
+    <Suspense
+      fallback={
+        <>
+          <AppHeader user="loading" />
+          <DashboardSkeleton />
+        </>
+      }
+    >
+      <HomeContent />
+    </Suspense>
   );
 }
 
 async function HomeContent() {
-  const user = await getCurrentUser();
-  return user ? <Dashboard user={user} /> : <Landing />;
+  const home = await pageHome();
+  return (
+    <>
+      <AppHeader user={home?.user ?? null} />
+      {home ? <Dashboard home={home} /> : <Landing />}
+    </>
+  );
 }
 
 function DashboardSkeleton() {
@@ -63,20 +70,17 @@ const STATUS_STYLES: Record<string, string> = {
   completed: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
 };
 
-async function Dashboard({ user }: { user: User }) {
-  // The admin's form choices too, so category names in the totals match.
-  const [accessible, announcements] = await Promise.all([listAccessibleProjects(user), listLiveAnnouncements(), loadAppConfig()]);
-  const rows = await Promise.all(
-    accessible.map(async ({ project, role }) => {
-      const records = await loadRecords(project.id, LEDGER_COLLECTIONS);
-      return { project, role, ledger: computeLedger({ project, ...records }) };
-    }),
-  );
+function Dashboard({ home }: { home: NonNullable<Awaited<ReturnType<typeof pageHome>>> }) {
+  const { user, announcements } = home;
+  // The admin's form choices, so category names in the totals match.
+  applyAppConfig(home.config);
+  const rows = home.projects.map(({ project, role, records }) => ({ project, role, ledger: computeLedger({ project, ...records }) }));
   const totals = addLedgers(rows.map((r) => r.ledger));
   const active = rows.filter((r) => r.project.status === "active").length;
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+      <KeepFresh url="/api/home/version" version={home.version} />
       <div className="animate-fade-up relative mb-8 flex flex-wrap items-end justify-between gap-3 overflow-hidden rounded-2xl border border-foreground/[0.08] bg-surface px-5 pb-[165px] pt-6 shadow-card sm:px-7 sm:pb-[170px]">
         <HeroSkyline className="absolute inset-x-0 bottom-0 h-[170px] w-full" phoneClassName="absolute inset-x-0 bottom-0 h-[160px] w-full" />
         {/* Greeting and button sit above the skyline band. */}
@@ -128,9 +132,11 @@ async function Dashboard({ user }: { user: User }) {
       ) : (
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {rows.map(({ project, role, ledger }, i) => (
-            <li key={project.id} className="animate-fade-up min-w-0" style={stagger(i, 70)}>
+            <li key={project.id} className="animate-fade-up min-w-0" style={stagger(i)}>
               <Link
                 href={`/projects/${project.id}`}
+                // Prepared before it's tapped, for the projects used most recently.
+                prefetch={i < 4 ? true : "auto"}
                 className="lift group relative flex h-full flex-col gap-3 overflow-hidden rounded-xl border border-foreground/[0.07] bg-surface p-5 shadow-sm"
               >
                 <div className="flex items-start justify-between gap-2">

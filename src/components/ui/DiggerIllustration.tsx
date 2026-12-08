@@ -1,9 +1,11 @@
+import { Animate, AnimateTransform } from "@/components/ui/SvgMotion";
+
 const DUR = "4s";
 const EASE = "0.45 0 0.55 1";
 
 function Swing({ values, pivot }: { values: number[]; pivot: [number, number] }) {
   return (
-    <animateTransform
+    <AnimateTransform
       attributeName="transform"
       type="rotate"
       values={values.map((a) => `${a} ${pivot[0]} ${pivot[1]}`).join(";")}
@@ -44,9 +46,9 @@ export function DiggerIllustration({ className = "" }: { className?: string }) {
         <Swing values={[-6, 8, 6, -12, -6]} pivot={[72, 48]} />
       </g>
       <circle cx="31" cy="30" r="3" fill="#b9b3ab" opacity="0">
-        <animate attributeName="opacity" values="0;0.6;0" dur="2s" repeatCount="indefinite" />
-        <animate attributeName="cy" values="30;16" dur="2s" repeatCount="indefinite" />
-        <animate attributeName="r" values="2;5" dur="2s" repeatCount="indefinite" />
+        <Animate attributeName="opacity" values="0;0.6;0" dur="2s" repeatCount="indefinite" />
+        <Animate attributeName="cy" values="30;16" dur="2s" repeatCount="indefinite" />
+        <Animate attributeName="r" values="2;5" dur="2s" repeatCount="indefinite" />
       </circle>
     </svg>
   );

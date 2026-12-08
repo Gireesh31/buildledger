@@ -32,8 +32,9 @@ export function RegisterForm({ google = false }: { google?: boolean }) {
       setPending(false);
       return;
     }
-    router.push("/onboarding");
+    // First drop the pages prepared while signed out, then open the signed-in one.
     router.refresh();
+    router.push("/onboarding");
   }
 
   return (

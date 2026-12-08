@@ -3,7 +3,7 @@ import { cache } from "react";
 import type { Project, ProjectRole, User } from "@/lib/types";
 import { loadAppConfig } from "./app-settings";
 import { listInvitesForEmail } from "./invite-store";
-import { getProject, listProjectsFor } from "./project-store";
+import { getProject, listProjectsByIds, listProjectsFor } from "./project-store";
 import { getCurrentUser } from "./session";
 
 export interface ProjectAccess {
@@ -29,10 +29,11 @@ export const getProjectAccess = cache(async (projectId: string): Promise<Project
 });
 
 export async function listAccessibleProjects(user: User): Promise<{ project: Project; role: ProjectRole }[]> {
-  const invites = user.emailVerifiedAt ? await listInvitesForEmail(user.email) : [];
+  const [own, invites] = await Promise.all([listProjectsFor(user.id), user.emailVerifiedAt ? listInvitesForEmail(user.email) : []]);
   const invitedRoles = new Map(invites.map((i) => [i.projectId, i.role]));
-  const projects = await listProjectsFor(user.id, [...invitedRoles.keys()]);
-  return projects
+  const mine = new Set(own.map((p) => p.id));
+  const shared = await listProjectsByIds([...invitedRoles.keys()].filter((id) => !mine.has(id)));
+  return [...own, ...shared]
     .flatMap((project): { project: Project; role: ProjectRole }[] => {
       if (project.ownerId === user.id) return [{ project, role: "owner" }];
       const role = invitedRoles.get(project.id);
