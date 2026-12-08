@@ -31,7 +31,7 @@ export type ProjectWithRole = Project & { role: ProjectRole };
  * so the next launch opens straight onto it too (then refreshes). Cleared on sign-out.
  */
 const loadCache = new Map<string, unknown>();
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 
 const cacheFile = (() => {
   try {

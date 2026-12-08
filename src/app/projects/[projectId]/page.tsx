@@ -1,9 +1,9 @@
-import { ArrowRight, Images, IndianRupee, type LucideIcon, NotebookPen, Package, PiggyBank, ReceiptText, Ruler, Truck, Users } from "lucide-react";
+import { ArrowRight, Images, IndianRupee, type LucideIcon, NotebookPen, Package, PiggyBank, ReceiptText, Ruler, Truck, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { BudgetMeter, Card, EmptyState, IconChip, stagger, StatTile, type Accent } from "@/components/ui/primitives";
 import { choiceLabel, getCollection, optionLabel } from "@/lib/collections";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
-import { computeLedger, LEDGER_COLLECTIONS, outstandingBills } from "@/lib/ledger";
+import { computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
 import { requirePageAccess } from "@/lib/server/page-data";
 import { listRecords, loadRecords } from "@/lib/server/record-store";
 
@@ -24,7 +24,6 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
     listRecords("dailyLogs", projectId),
   ]);
   const ledger = computeLedger({ project, ...records });
-  const bills = outstandingBills([...records.materials, ...records.transport]);
 
   const recentMaterials = [...records.materials].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
   const latestLog = [...logs].sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
@@ -37,7 +36,7 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatTile
           index={0}
           icon={IndianRupee}
@@ -70,8 +69,9 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
           value={ledger.costPerSqft !== null ? formatINR(ledger.costPerSqft) : "—"}
           hint={project.areaSqft ? `${formatNumber(project.areaSqft)} sq ft built-up` : "Add the built-up area in settings"}
         />
+        <StatTile index={3} icon={Wallet} accent="blue" label="Paid out" value={formatINR(ledger.paidTotal)} hint="Bills, workers and teams paid so far" />
         <StatTile
-          index={3}
+          index={4}
           icon={Users}
           accent="rose"
           label="Owed to workers"
@@ -81,13 +81,13 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
           href={`${base}/dues?show=workers`}
         />
         <StatTile
-          index={4}
+          index={5}
           icon={ReceiptText}
           accent="rose"
           label="Unpaid bills"
-          value={formatINR(bills.amount)}
-          hint={bills.count > 0 ? `${bills.count} bill${bills.count === 1 ? "" : "s"} not fully paid` : "No unpaid bills"}
-          tone={bills.amount > 0 ? "critical" : undefined}
+          value={formatINR(ledger.billsDue)}
+          hint={ledger.billsDueCount > 0 ? `${ledger.billsDueCount} bill${ledger.billsDueCount === 1 ? "" : "s"} not fully paid` : "No unpaid bills"}
+          tone={ledger.billsDue > 0 ? "critical" : undefined}
           href={`${base}/dues?show=bills`}
         />
       </div>

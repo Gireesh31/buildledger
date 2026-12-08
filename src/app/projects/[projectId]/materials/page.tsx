@@ -4,7 +4,7 @@ import { ExportPdfButton } from "@/components/reports/ExportPdfButtons";
 import { RecordManager } from "@/components/records/RecordManager";
 import { PageHeader, StatTile } from "@/components/ui/primitives";
 import { formatINR } from "@/lib/format";
-import { balanceDue, outstandingBills } from "@/lib/ledger";
+import { addMoney, balanceDue, outstandingBills } from "@/lib/ledger";
 import { canWrite } from "@/lib/server/access";
 import { listAttachments } from "@/lib/server/attachment-store";
 import { requirePageAccess } from "@/lib/server/page-data";
@@ -20,7 +20,7 @@ export default async function MaterialsPage({ params }: PageProps<"/projects/[pr
     listRecords("materials", projectId),
     listAttachments(projectId),
   ]);
-  const spent = materials.reduce((s, m) => s + (typeof m.amount === "number" ? m.amount : 0), 0);
+  const spent = addMoney(materials.map((m) => Number(m.amount) || 0));
   const due = outstandingBills(materials);
 
   return (

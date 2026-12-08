@@ -42,6 +42,8 @@ export interface FieldDef {
   custom?: boolean;
   /** When the entry is part paid: not typed in, but the total of its "payments" rows (set by the server). */
   fromPayments?: boolean;
+  /** Needed only once money has changed hands: may be left empty on a Due entry with no payment yet. */
+  optionalWhenDue?: boolean;
 }
 
 export interface CollectionDef {
@@ -111,7 +113,7 @@ export const billPaymentStatuses = opts(["advance", "Paid in advance"], ["paid",
 export const paymentModes = opts(["upi", "UPI"], ["cash", "Cash"], ["netbanking", "Net banking"], ["cheque", "Cheque"]);
 
 /** How the money was given: same choice on the material, labour and transport forms. */
-const paymentModeField = { name: "paymentMode", label: "Payment mode", kind: "radio", required: true, options: paymentModes, group: "Payment" } as const;
+const paymentModeField = { name: "paymentMode", label: "Payment mode", kind: "radio", required: true, optionalWhenDue: true, options: paymentModes, group: "Payment" } as const;
 
 /** Same status field on the material, labour and transport forms. */
 const paymentStatusField = {
@@ -136,14 +138,14 @@ const paidAmountField = {
   group: "Payment",
 } as const;
 /**
- * Each part payment with its date. Editing a part-paid entry lists them and adds an empty row for the next one.
- * Once the payments reach the total the entry becomes Paid and keeps this history.
+ * Each part payment with its date. Editing a part-paid or due entry lists them and adds an empty row for the next one.
+ * The first payment on a due entry makes it Part paid. Once the payments reach the total the entry becomes Paid and keeps this history.
  */
 const paymentsField = {
   name: "payments",
   label: "Payments",
   kind: "payments",
-  showIf: { field: "paymentStatus", in: ["partial", "paid"] },
+  showIf: { field: "paymentStatus", in: ["partial", "paid", "due"] },
   group: "Payment",
 } as const;
 
@@ -410,12 +412,41 @@ export function isFieldVisible(field: FieldDef, values: Record<string, unknown>)
   return !field.showIf || field.showIf.in.includes(String(values[field.showIf.field] ?? ""));
 }
 
-/** Shown as a box on the form: visible, not calculated, and not a total that comes from the payment rows. */
-export function isFieldInForm(field: FieldDef, values: Record<string, unknown>): boolean {
+/**
+ * Shown as a box on the form: visible, not calculated, and not a total that comes from the payment rows.
+ * `editing`: the form is open on a saved entry, so a Due one offers a row to enter a payment.
+ */
+export function isFieldInForm(field: FieldDef, values: Record<string, unknown>, editing = false): boolean {
   if (field.computed || !isFieldVisible(field, values)) return false;
-  // A Paid entry shows its payment rows only when it has some (it was paid in parts).
-  if (field.kind === "payments" && values.paymentStatus !== "partial") return readPayments(values.payments).length > 0;
-  return !(field.fromPayments && values.paymentStatus === "partial");
+  const open = values.paymentStatus === "partial" || values.paymentStatus === "due";
+  if (field.kind === "payments") {
+    if (values.paymentStatus === "partial") return true;
+    if (values.paymentStatus === "due") return editing || hasPayment(values.payments);
+    // A Paid entry shows its payment rows only when it has some (it was paid in parts).
+    return readPayments(values.payments).length > 0;
+  }
+  return !(field.fromPayments && open);
+}
+
+/** Whether the form needs a value here: the payment mode isn't needed on a Due entry until a payment is entered. */
+export function isFieldRequired(field: FieldDef, values: Record<string, unknown>): boolean {
+  if (field.optionalWhenDue && values.paymentStatus === "due" && !hasPayment(values.payments)) return false;
+  return field.required === true;
+}
+
+/** An amount has been typed in one of the payment rows (a list or its JSON text), valid or not. */
+export function hasPayment(raw: unknown): boolean {
+  return readPaymentRows(typeof raw === "string" ? raw : JSON.stringify(raw ?? [])).some((row) => row.amount.trim() !== "");
+}
+
+/**
+ * One box on the form changed. Choosing Due clears the payment mode while nothing is paid, so an entry isn't
+ * saved as "UPI" when no money was given.
+ */
+export function withFormChange(values: Record<string, string>, name: string, value: string): Record<string, string> {
+  const next = { ...values, [name]: value };
+  if (name === "paymentStatus" && value === "due" && values.paymentStatus !== "due" && !hasPayment(values.payments)) next.paymentMode = "";
+  return next;
 }
 
 /** One part payment: how much, and on which day ("YYYY-MM-DD"). */

@@ -32,7 +32,7 @@ export default function Dues() {
 
   const { ledger, bills } = data;
   const owed = ledger.workerDues.filter((w) => w.due > 0);
-  const billsTotal = bills.reduce((s, b) => s + b.balance, 0);
+  const billsTotal = ledger.billsDue;
   const tradeField = getCollection("workers").fields.find((f) => f.name === "trade")!;
 
   const tab = (key: Show, label: string, amount: number, count: number) => {

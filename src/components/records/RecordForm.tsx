@@ -7,13 +7,16 @@ import { buttonClass, inputClass } from "@/components/ui/primitives";
 import {
   computeField,
   getCollection,
+  hasPayment,
   isFieldInForm,
+  isFieldRequired,
   paymentRowsFor,
   paymentsTotal,
   readPaymentRows,
   readPayments,
   type CollectionName,
   type FieldDef,
+  withFormChange,
   type Option,
 } from "@/lib/collections";
 import { catalogs, type Catalog, type CatalogName } from "@/lib/catalogs";
@@ -63,6 +66,8 @@ function initialValues(fields: readonly FieldDef[], record?: LedgerRecord, blank
     else if (existing !== undefined) values[field.name] = String(existing);
     else if (blank?.includes(field.name)) values[field.name] = "";
     else if (field.defaultValue !== undefined) values[field.name] = field.defaultValue;
+    // Saved without a payment mode (nothing paid yet): it's chosen when a payment is entered.
+    else if (record && field.optionalWhenDue) values[field.name] = "";
     else if (field.kind === "date") values[field.name] = todayISO();
     else if ((field.kind === "select" || field.kind === "radio") && field.required) values[field.name] = field.options?.[0]?.value ?? "";
     else values[field.name] = "";
@@ -100,7 +105,7 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
 
   function set(name: string, value: string, index = active) {
     updateItem(index, (current) => {
-      const next = { ...current, [name]: value };
+      const next = withFormChange(current, name, value);
       // Choosing a material from the list fills in its usual unit (cement → bag, steel → ton …).
       if (pickerDef && pickerDef.unitField && name === pickerDef.choiceField) {
         const unit = pickerDef.items.find((item) => item.value === value)?.unit;
@@ -193,7 +198,7 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
     // Items are saved one by one; if one fails, the saved ones leave the form so a retry doesn't duplicate them.
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
-      const body = Object.fromEntries(def.fields.filter((f) => isFieldInForm(f, item)).map((f) => [f.name, item[f.name]]));
+      const body = Object.fromEntries(def.fields.filter((f) => isFieldInForm(f, item, record !== undefined)).map((f) => [f.name, item[f.name]]));
       const result = record ? await sendJson<LedgerRecord>(`${base}/${record.id}`, body, "PUT") : await sendJson<LedgerRecord>(base, body);
       if (!result.ok) {
         setItems((list) => list.slice(i));
@@ -275,7 +280,11 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
               </div>
             )}
 
-            {groupFields(def.fields.filter((field) => !otherTextNames.has(field.name) && isFieldInForm(field, item))).map(([group, fields], index, groups) => (
+            {groupFields(
+              def.fields
+                .filter((field) => !otherTextNames.has(field.name) && isFieldInForm(field, item, record !== undefined))
+                .map((field) => ({ ...field, required: isFieldRequired(field, item) })),
+            ).map(([group, fields], index, groups) => (
               <section key={group} className={groups.length > 1 ? "rounded-xl border border-foreground/[0.08] bg-surface p-4" : ""}>
                 {groups.length > 1 && (
                   <h4 className="mb-3 flex items-center gap-2 font-sans text-sm font-semibold text-foreground/60">
@@ -294,7 +303,7 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
                       </label>
                     );
                     if (field.kind === "payments") {
-                      return <PaymentRowsInput key={field.name} value={item[field.name] ?? ""} settled={item.paymentStatus !== "partial"} onChange={(v) => set(field.name, v, itemIndex)} />;
+                      return <PaymentRowsInput key={field.name} value={item[field.name] ?? ""} status={item.paymentStatus} onChange={(v) => set(field.name, v, itemIndex)} />;
                     }
                     return field.kind === "radio" ? (
                       <RadioField
@@ -335,11 +344,11 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
                 </div>
               ))}
 
-            {item.paymentStatus === "partial" &&
+            {(item.paymentStatus === "partial" || (item.paymentStatus === "due" && (record !== undefined || hasPayment(item.payments)))) &&
               (() => {
                 // Bills: the calculated total and paidAmount. Teams: their fixed amount and amountPaid (a worker's total comes from attendance).
                 const total = def.fields.filter((f) => f.computed).reduce((s, f) => s + computeField(def, f, item), 0) || Number(item.amount) || 0;
-                return total > 0 ? <BalanceDue total={total} paid={paymentsTotal(readPayments(item.payments))} /> : null;
+                return total > 0 ? <BalanceDue total={total} paid={paymentsTotal(readPayments(item.payments))} wasDue={item.paymentStatus === "due"} /> : null;
               })()}
           </div>
         );
@@ -453,9 +462,10 @@ function FieldInput({
 
 /**
  * Part payments: one row per payment, the amount with its date on the right. The last row is empty, ready for
- * the next payment, so every time a part-paid entry is edited there's a new box to fill in.
+ * the next payment, so every time a part-paid or due entry is edited there's a new box to fill in.
  */
-function PaymentRowsInput({ value, settled, onChange }: { value: string; settled: boolean; onChange: (value: string) => void }) {
+function PaymentRowsInput({ value, status, onChange }: { value: string; status: string; onChange: (value: string) => void }) {
+  const settled = status === "paid";
   const rows = readPaymentRows(value);
   const total = paymentsTotal(readPayments(value));
   const update = (index: number, change: Partial<{ amount: string; date: string }>) => {
@@ -473,7 +483,7 @@ function PaymentRowsInput({ value, settled, onChange }: { value: string; settled
           <span>Payments made</span>
         ) : (
           <span>
-            Amount paid <span className="text-critical">*</span>
+            Amount paid {status === "partial" && <span className="text-critical">*</span>}
           </span>
         )}
         <span>Paid on</span>
@@ -569,7 +579,7 @@ function OtherNameInput({
 }
 
 /** Part paid: what was paid and the balance still due, worked out as you type. */
-function BalanceDue({ total, paid }: { total: number; paid: number }) {
+function BalanceDue({ total, paid, wasDue }: { total: number; paid: number; wasDue: boolean }) {
   const balance = Math.round((total - paid) * 100) / 100;
   if (balance === 0) {
     // The last payment paid the rest: saving marks the entry Paid and keeps the payments.
@@ -586,6 +596,7 @@ function BalanceDue({ total, paid }: { total: number; paid: number }) {
     <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3" aria-live="polite">
       <span className="text-sm text-foreground/70">
         Paid {formatINR(paid, true)} of {formatINR(total, true)}
+        {wasDue && paid > 0 && balance > 0 && <span className="block">Saving marks it Part paid.</span>}
       </span>
       {balance > 0 ? (
         <span className="text-right">
@@ -593,7 +604,7 @@ function BalanceDue({ total, paid }: { total: number; paid: number }) {
           <span className="text-2xl font-semibold tabular-nums text-critical">{formatINR(balance, true)}</span>
         </span>
       ) : (
-        <span className="text-sm font-medium text-critical">That's {formatINR(-balance, true)} more than the total. Check the amounts.</span>
+        <span className="text-sm font-medium text-critical">That’s {formatINR(-balance, true)} more than the total. Check the amounts.</span>
       )}
     </div>
   );
@@ -662,6 +673,8 @@ function RadioField({ field, name, value, onChange }: { field: FieldDef; name: s
                 value={option.value}
                 checked={value === option.value}
                 onChange={() => onChange(option.value)}
+                // A choice that can be left empty is cleared by picking it again.
+                onClick={() => !field.required && value === option.value && onChange("")}
                 required={field.required}
                 className="peer sr-only"
               />

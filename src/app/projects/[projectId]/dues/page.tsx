@@ -21,7 +21,7 @@ export default async function DuesPage({ params, searchParams }: PageProps<"/pro
   const ledger = computeLedger({ project, ...records });
   const bills = unpaidBills(records.materials, records.transport);
   const owed = ledger.workerDues.filter((w) => w.due > 0);
-  const billsTotal = bills.reduce((s, b) => s + b.balance, 0);
+  const billsTotal = ledger.billsDue;
   const tradeField = getCollection("workers").fields.find((f) => f.name === "trade")!;
   const base = `/projects/${projectId}`;
 

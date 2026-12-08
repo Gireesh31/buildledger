@@ -1,4 +1,4 @@
-import { computeField, getCollection, isFieldInForm, paymentsTotal, type CollectionName, type FieldDef, type Payment } from "@/lib/collections";
+import { computeField, getCollection, hasPayment, isFieldInForm, isFieldRequired, isTeam, paymentsTotal, type CollectionName, type FieldDef, type Payment } from "@/lib/collections";
 import { formatINR } from "@/lib/format";
 import type { InviteRole, Project, ProjectStatus, ProjectType } from "@/lib/types";
 import { readNumber } from "@/lib/spoken-number";
@@ -136,16 +136,19 @@ export async function parseRecord(
   refExists: (collection: CollectionName, id: string) => Promise<boolean>,
 ): Promise<{ ok: true; values: RecordValues } | { ok: false; error: string }> {
   if (typeof body !== "object" || body === null) return { ok: false, error: "Invalid JSON body." };
-  const input = body as Record<string, unknown>;
+  const input = { ...(body as Record<string, unknown>) };
   const values: RecordValues = {};
 
   const fields = getCollection(collection).fields;
+  // Older versions of the app send a worker's "Amount paid" on a Due entry as one number: keep it as a payment.
+  const paidNow = input.paymentStatus === "due" && fields.some((f) => f.name === "amountPaid") ? (parseAmount(input.amountPaid) ?? 0) : 0;
+  if (paidNow > 0 && !hasPayment(input.payments)) input.payments = [{ amount: paidNow, date: input.date }];
   for (const field of fields) {
     if (!isFieldInForm(field, input)) continue;
     const raw = input[field.name];
     const empty = raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "");
     if (empty) {
-      if (field.required) return { ok: false, error: `${field.label} is required.` };
+      if (isFieldRequired(field, input)) return { ok: false, error: `${field.label} is required.` };
       continue;
     }
     const result = await parseFieldValue(field, raw, refExists);
@@ -163,11 +166,20 @@ export async function parseRecord(
     values[field.name] = computeField(getCollection(collection), field, values);
   }
 
+  // The first payment on a Due entry makes it part paid (or Paid, below, when it covers everything).
+  if (values.paymentStatus === "due" && typeof values.payments === "string") values.paymentStatus = "partial";
+
   // Part paid: the amount paid is the total of the dated payment rows (bills keep it in paidAmount,
   // workers and teams in amountPaid), so reports and dues keep working from that one number.
   if (values.paymentStatus === "partial") {
     const total = fields.find((f) => f.fromPayments);
     if (total && typeof values.payments === "string") values[total.name] = paymentsTotal(JSON.parse(values.payments) as Payment[]);
+  }
+
+  // "Paid" with a smaller amount typed in would show as Paid in one place and as money owed in another.
+  if (collection === "workers" && isTeam(values) && values.paymentStatus === "paid") {
+    const [paid, total] = [Number(values.amountPaid) || 0, Number(values.amount) || 0];
+    if (paid > 0 && paid < total) return { ok: false, error: `Only ${formatINR(paid)} of ${formatINR(total)} is paid. Choose “Part paid”, or enter the full amount.` };
   }
 
   // Part paid: something was paid. When the payments reach the total (the last one paid the rest), the entry

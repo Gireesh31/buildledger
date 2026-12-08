@@ -5,7 +5,7 @@ import { Pressable, View } from "react-native";
 import { Text } from "../src/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { formatINR, formatINRCompact } from "@/lib/format";
-import { computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
+import { addLedgers, computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
 import type { Project, ProjectRole } from "@/lib/types";
 import { projectStatuses } from "@/lib/validation";
 import { api } from "../src/api";
@@ -36,11 +36,7 @@ export default function Dashboard() {
 
   const insets = useSafeAreaInsets();
   const first = user?.firstName || user?.name.split(" ")[0] || "";
-  const totals = (data ?? []).reduce((acc, { ledger }) => ({ spent: acc.spent + ledger.totalCost, budget: acc.budget + ledger.budget, due: acc.due + ledger.workerDueTotal }), {
-    spent: 0,
-    budget: 0,
-    due: 0,
-  });
+  const totals = addLedgers((data ?? []).map((r) => r.ledger));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -95,9 +91,16 @@ export default function Dashboard() {
           {user && !user.emailVerifiedAt ? <VerifyEmailCard email={user.email} /> : null}
           <TileGrid>
             <StatTile label="Projects" value={String(data.length)} hint={`${data.filter((r) => r.project.status === "active").length} in progress`} />
-            <StatTile label="Total spent" value={formatINR(totals.spent)} />
             <StatTile label="Total budget" value={totals.budget > 0 ? formatINR(totals.budget) : "—"} />
-            <StatTile label="Owed to workers" value={formatINR(totals.due)} critical={totals.due > 0} />
+            <StatTile label="Total spent" value={formatINR(totals.spent)} />
+            <StatTile label="Paid out" value={formatINR(totals.paid)} />
+            <StatTile label="Owed to workers" value={formatINR(totals.workersDue)} critical={totals.workersDue > 0} />
+            <StatTile
+              label="Unpaid bills"
+              value={formatINR(totals.billsDue)}
+              hint={`${totals.billsDueCount} bill${totals.billsDueCount === 1 ? "" : "s"}`}
+              critical={totals.billsDue > 0}
+            />
           </TileGrid>
 
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>

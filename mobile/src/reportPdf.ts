@@ -2,7 +2,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { choiceLabel, getCollection, isFieldVisible, paymentsText, type CollectionName, type FieldDef } from "@/lib/collections";
 import { formatDate, formatNumber } from "@/lib/format";
-import { balanceDue } from "@/lib/ledger";
+import { addMoney, balanceDue, billPaid } from "@/lib/ledger";
 import { PAYMENT_STATUS_LABEL, type PeriodReport } from "@/lib/period-report";
 import type { LedgerRecord } from "@/lib/types";
 import { loadRecords } from "./data";
@@ -37,9 +37,9 @@ export async function sharePeriodReportPdf(report: PeriodReport, projectName: st
         ["Labour (workers & teams)", money(t.labour)],
         ["Transport & machinery", money(t.transport)],
         ["Total spent", money(t.spent)],
-        ["Still owed on material & transport bills", money(t.billsDue)],
         ["Paid out", money(t.paid)],
-        [`Outstanding dues as of ${formatDate(report.duesAsOf)}`, money(t.due)],
+        [`Owed to workers as of ${formatDate(report.duesAsOf)}`, money(t.due)],
+        ["Unpaid bills (materials & transport)", money(t.billsDue)],
       ],
       [1],
     ),
@@ -48,7 +48,7 @@ export async function sharePeriodReportPdf(report: PeriodReport, projectName: st
       ["Date", "Material", "Unit", "Quantity", "Price per unit (₹)", "Payment mode", "Payment status", "Amount paid (₹)", "Total price (₹)", "Balance due (₹)"],
       report.materials.map((m) => [formatDate(m.date), m.material, m.unit, formatNumber(m.quantity), money(m.unitPrice), m.paymentMode || "-", status(m.status), m.paidAmount > 0 ? money(m.paidAmount) : "-", money(m.amount), m.balance > 0 ? money(m.balance) : "-"]),
       [3, 4, 7, 8, 9],
-      ["Total", "", "", "", "", "", "", money(report.materials.reduce((s, m) => s + m.paidAmount, 0)), money(t.materials), money(report.materials.reduce((s, m) => s + m.balance, 0))],
+      ["Total", "", "", "", "", "", "", money(addMoney(report.materials.map((m) => m.paidAmount))), money(t.materials), money(addMoney(report.materials.map((m) => m.balance)))],
     ),
     table(
       "Workers & teams",
@@ -66,6 +66,7 @@ export async function sharePeriodReportPdf(report: PeriodReport, projectName: st
         w.due > 0 ? money(w.due) : w.due < 0 ? `${money(-w.due)} advance` : "Paid",
       ]),
       [4, 5, 6, 9],
+      ["Total", "", "", "", "", money(addMoney(report.workers.map((w) => (w.isTeam ? w.amount : 0)))), money(addMoney(report.workers.map((w) => w.amountPaid))), "", "", money(addMoney(report.workers.map((w) => Math.max(0, w.due))))],
     ),
     table(
       "Labour cost (attendance & teams)",
@@ -91,10 +92,18 @@ export async function sharePeriodReportPdf(report: PeriodReport, projectName: st
         v.balance > 0 ? money(v.balance) : "-",
       ]),
       [4, 5, 8, 9, 10],
-      ["Total", "", "", "", "", "", "", "", money(report.transport.reduce((s, v) => s + v.paidAmount, 0)), money(t.transport), money(report.transport.reduce((s, v) => s + v.balance, 0))],
+      ["Total", "", "", "", "", "", "", "", money(addMoney(report.transport.map((v) => v.paidAmount))), money(t.transport), money(addMoney(report.transport.map((v) => v.balance)))],
     ),
     table(
-      `Outstanding dues as of ${formatDate(report.duesAsOf)}`,
+      "Payments made",
+      ["Date", "Paid for", "Type", "Amount (₹)"],
+      report.payments.map((p) => [formatDate(p.date), p.payee, p.kind, money(p.amount)]),
+      [3],
+      ["Total", "", "", money(t.paid)],
+      "Nothing paid in this period.",
+    ),
+    table(
+      `Owed to workers as of ${formatDate(report.duesAsOf)}`,
       ["Worker / team", "Type", "Last worked", "Earned (₹)", "Paid (₹)", "Due (₹)"],
       report.dues.map((d) => [d.name, d.kind, d.lastWorked ? formatDate(d.lastWorked) : "-", money(d.earned), money(d.paid), money(d.due)]),
       [3, 4, 5],
@@ -146,6 +155,7 @@ export async function shareCollectionPdf(projectId: string, projectName: string,
   }
   const show = (field: FieldDef, record: LedgerRecord): string => {
     const value = record[field.name];
+    if (field.name === "paidAmount") return billPaid(record) > 0 ? money(billPaid(record)) : "-";
     if (value === undefined || value === "" || !isFieldVisible(field, record)) return "-";
     if (field.kind === "money") return money(Number(value));
     if (field.kind === "number") return Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -166,13 +176,13 @@ export async function shareCollectionPdf(projectId: string, projectName: string,
   });
   const right = [...fields.flatMap((f, i) => (f.kind === "money" || f.kind === "number" ? [i] : [])), ...(hasBalance ? [fields.length] : [])];
 
-  const sum = (pick: (r: LedgerRecord) => number) => money(records.reduce((s, r) => s + pick(r), 0));
+  const sum = (pick: (r: LedgerRecord) => number) => money(addMoney(records.map(pick)));
   const foot: string[] = head.map(() => "");
   foot[0] = "Total";
   const amountIndex = fields.findIndex((f) => f.name === "amount" && !f.showIf);
-  if (amountIndex >= 0) foot[amountIndex] = sum((r) => (typeof r.amount === "number" ? r.amount : 0));
+  if (amountIndex >= 0) foot[amountIndex] = sum((r) => Number(r.amount) || 0);
   const paidIndex = fields.findIndex((f) => f.name === "paidAmount");
-  if (paidIndex >= 0) foot[paidIndex] = sum((r) => (r.paymentStatus === "partial" ? Number(r.paidAmount) || 0 : 0));
+  if (paidIndex >= 0) foot[paidIndex] = sum(billPaid);
   if (hasBalance) foot[fields.length] = sum((r) => balanceDue(r));
   const hasTotals = amountIndex >= 0 || paidIndex >= 0 || hasBalance;
 

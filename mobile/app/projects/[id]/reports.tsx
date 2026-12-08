@@ -5,11 +5,11 @@ import { Alert, ScrollView, View } from "react-native";
 import { Text } from "../../../src/text";
 import { formatDate, formatINR, formatNumber, todayISO } from "@/lib/format";
 import { LEDGER_COLLECTIONS } from "@/lib/ledger";
-import { buildPeriodReport, periodRange, type PeriodMode } from "@/lib/period-report";
+import { buildPeriodReport, type PeriodMode } from "@/lib/period-report";
+import { buildReportData } from "@/lib/report-data";
 import { errorMessage } from "../../../src/api";
 import { loadCollections, loadProject, useLoad, useProjectId } from "../../../src/data";
 import { DateInput } from "../../../src/inputs";
-import { buildReportData } from "../../../src/reportData";
 import { shareCollectionPdf, sharePeriodReportPdf } from "../../../src/reportPdf";
 import { colors } from "../../../src/theme";
 import { Button, Card, Chip, Empty, Field, Loading, Message, Screen, StatTile, StatusBadge, TileGrid } from "../../../src/ui";
@@ -50,7 +50,7 @@ export default function Reports() {
   const reportDate = mode === "total" ? todayISO() : date;
   const report = useMemo(() => (loaded ? buildPeriodReport(loaded.data, mode, reportDate, todayISO(), endDate) : null), [loaded, mode, reportDate, endDate]);
   if (!loaded || !report) return error ? <Screen onRefresh={onRefresh}><Message text={error} /></Screen> : <Loading />;
-  const { from, to } = periodRange(mode, reportDate, loaded.data.startDate, endDate);
+  const { from, to } = report;
   const label = periodLabel(mode, from, to);
   const t = report.totals;
 
@@ -96,9 +96,10 @@ export default function Reports() {
         <StatTile label="Materials" value={formatINR(t.materials)} />
         <StatTile label="Labour" value={formatINR(t.labour)} />
         <StatTile label="Transport" value={formatINR(t.transport)} />
-        <StatTile label="Total spent" value={formatINR(t.spent)} hint={t.billsDue > 0 ? `${formatINR(t.billsDue)} still owed on bills` : undefined} critical={t.billsDue > 0} />
+        <StatTile label="Total spent" value={formatINR(t.spent)} />
         <StatTile label="Paid out" value={formatINR(t.paid)} />
-        <StatTile label="Outstanding dues" value={formatINR(t.due)} hint={`as of ${formatDate(report.duesAsOf)}`} critical={t.due > 0} />
+        <StatTile label="Owed to workers" value={formatINR(t.due)} hint={`as of ${formatDate(report.duesAsOf)}`} critical={t.due > 0} />
+        <StatTile label="Unpaid bills" value={formatINR(t.billsDue)} hint={mode === "total" ? undefined : "On bills from this period"} critical={t.billsDue > 0} />
       </TileGrid>
       <Button label="Share PDF report" icon={<FileDown size={17} color="#fff" />} busy={sharing === "report"} onPress={() => share("report", () => sharePeriodReportPdf(report, loaded.project.name, label))} />
       <Card title="Share lists as PDF">
@@ -151,7 +152,13 @@ export default function Reports() {
           />
         ))}
       </Card>
-      <Card title={`Outstanding dues as of ${formatDate(report.duesAsOf)}`}>
+      <Card title={`Payments made (${report.payments.length})`}>
+        {report.payments.length === 0 ? <Empty text="Nothing paid in this period." /> : null}
+        {report.payments.map((p, i) => (
+          <Line key={i} title={p.payee} sub={`${formatDate(p.date)} · ${p.kind}`} amount={p.amount} />
+        ))}
+      </Card>
+      <Card title={`Owed to workers as of ${formatDate(report.duesAsOf)}`}>
         {report.dues.length === 0 ? <Empty text="Nothing owed. All workers and teams are settled." /> : null}
         {report.dues.map((d, i) => (
           <Line key={i} title={`${d.name} · ${d.kind}`} sub={`Earned ${formatINR(d.earned)} · paid ${formatINR(d.paid)}`} dueText={formatINR(d.due)} critical />

@@ -1,18 +1,23 @@
 /**
  * Project report for one day, week or month: material purchases, labour, transport, payments,
  * and what's owed to each worker/team as of the period's last day.
- * Plain data in, plain data out, so the page and the PDF show exactly the same numbers.
+ * Plain data in (from report-data.ts), plain data out, so the page and the PDF show exactly the same numbers.
+ * What counts as paid and owed is decided in ledger.ts, the same as on the dashboard and the overview.
  */
+import type { Payment } from "@/lib/collections";
+import { addMoney, dayWage, toPaise } from "@/lib/ledger";
 
 /**
- * "total" runs from the project's first day (its start date, or its first entry) to today;
+ * "total" is the whole project: from its first day (its start date, or its first entry if that's earlier) to today;
  * "custom" covers any chosen from–to dates.
  */
 export type PeriodMode = "day" | "week" | "month" | "total" | "custom";
 
 export interface ReportData {
-  /** Day 1 of the project: its start date, or the earliest entry. */
+  /** Day 1 of the project: its start date, or the earliest entry or payment if that's before it. */
   startDate: string;
+  /** The last entry or payment, when it's dated after today "total" runs to it so nothing is left out. */
+  lastDate: string;
   /** `balance` is what is still owed on the bill (all of it when Due, the rest when Part paid). */
   materials: {
     date: string;
@@ -23,8 +28,9 @@ export interface ReportData {
     /** "UPI", "Cash", …, or "" when not recorded. */
     paymentMode: string;
     status: PaymentStatus;
-    /** Paid so far on a part-paid bill (0 otherwise). */
+    /** Paid so far: all of it when Paid, part when Part paid. With `balance` it makes up `amount`. */
     paidAmount: number;
+    payments: Payment[];
     amount: number;
     balance: number;
   }[];
@@ -36,15 +42,16 @@ export interface ReportData {
     dailyWage: number;
     /** Team amount (teams only). */
     amount: number;
-    /** "Amount paid" entered on the worker form; counts on the worker's date. */
     amountPaid: number;
+    /** That amount by the day it was paid. */
+    payments: Payment[];
     date: string;
     /** "UPI", "Cash", …, or "" when not recorded. */
     paymentMode: string;
     status: PaymentStatus;
   }[];
   attendance: { date: string; workerId: string; status: string }[];
-  /** `hours` and `ratePerHour` are null for full-amount hires; `paidAmount` is paid so far on a part-paid bill (0 otherwise). */
+  /** `hours` and `ratePerHour` are null for full-amount hires. */
   transport: {
     date: string;
     vehicle: string;
@@ -53,6 +60,7 @@ export interface ReportData {
     ratePerHour: number | null;
     paymentMode: string;
     paidAmount: number;
+    payments: Payment[];
     amount: number;
     status: PaymentStatus;
     balance: number;
@@ -64,7 +72,6 @@ export type PaymentStatus = string;
 
 export const PAYMENT_STATUS_LABEL: Record<string, string> = { advance: "Paid in advance", paid: "Paid", partial: "Part paid", due: "Due" };
 
-const DAY_FRACTION: Record<string, number> = { present: 1, half: 0.5, absent: 0 };
 const STATUS_LABEL: Record<string, string> = { present: "Present", half: "Half day", absent: "Absent" };
 
 // Dates are "YYYY-MM-DD" strings; arithmetic is in UTC so time zones can't shift a day.
@@ -121,8 +128,8 @@ export interface PeriodReport {
   /** Worker and team entries dated in the period (as listed on the Labour page), each with what's due to them as of `duesAsOf`. */
   workers: (ReportData["workers"][number] & { due: number })[];
   transport: ReportData["transport"];
-  /** "Amount paid" entered on worker/team forms, on the worker's date. */
-  payments: { date: string; payee: string; method: string; amount: number }[];
+  /** Money handed over in the period, for bills and to workers and teams, on the day it was paid. */
+  payments: { date: string; payee: string; kind: "Material" | "Transport" | "Worker" | "Team"; amount: number }[];
   /** The date dues are worked out to: the period's last day, or today if that's still ahead. */
   duesAsOf: string;
   /** Outstanding as of `duesAsOf`, only people with something due. */
@@ -131,11 +138,14 @@ export interface PeriodReport {
 }
 
 export function buildPeriodReport(data: ReportData, mode: PeriodMode, date: string, today?: string, endDate?: string): PeriodReport {
-  const { from, to } = periodRange(mode, date, data.startDate, endDate);
-  const duesAsOf = today && today < to ? today : to;
+  const range = periodRange(mode, date, data.startDate, endDate);
+  const from = range.from;
+  // The whole project leaves nothing out, not even an entry dated ahead of today.
+  const to = mode === "total" && data.lastDate > range.to ? data.lastDate : range.to;
+  const duesAsOf = mode !== "total" && today && today < to ? today : to;
   const inRange = (d: string) => d >= from && d <= to;
   const byId = new Map(data.workers.map((w) => [w.id, w]));
-  const wageOf = (a: ReportData["attendance"][number]) => (DAY_FRACTION[a.status] ?? 0) * (byId.get(a.workerId)?.dailyWage ?? 0);
+  const wageOf = (a: ReportData["attendance"][number]) => dayWage(byId.get(a.workerId)?.dailyWage ?? 0, a.status);
   const individualAttendance = data.attendance.filter((a) => byId.has(a.workerId) && !byId.get(a.workerId)!.isTeam);
 
   const materials = data.materials.filter((m) => inRange(m.date)).sort((a, b) => a.date.localeCompare(b.date));
@@ -151,22 +161,22 @@ export function buildPeriodReport(data: ReportData, mode: PeriodMode, date: stri
 
   const transport = data.transport.filter((t) => inRange(t.date)).sort((a, b) => a.date.localeCompare(b.date));
 
-  // "Amount paid" from the worker form, counted on the worker's date.
-  const allPayments = data.workers
-    .filter((w) => w.amountPaid > 0)
-    .map((w) => ({ date: w.date, payee: w.name, workerId: w.id, method: "Paid to worker / team", amount: w.amountPaid }));
-  const payments = allPayments
+  // Each payment counts on the day it was made, whenever the bill itself is dated.
+  const payments: PeriodReport["payments"] = [
+    ...data.materials.flatMap((m) => m.payments.map((p) => ({ ...p, payee: m.material, kind: "Material" as const }))),
+    ...data.transport.flatMap((t) => t.payments.map((p) => ({ ...p, payee: t.transportName || t.vehicle, kind: "Transport" as const }))),
+    ...data.workers.flatMap((w) => w.payments.map((p) => ({ ...p, payee: w.name, kind: w.isTeam ? ("Team" as const) : ("Worker" as const) }))),
+  ]
     .filter((p) => inRange(p.date))
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map(({ date: d, payee, method, amount }) => ({ date: d, payee, method, amount }));
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   // Dues as of the end of the period (or today): everything earned and paid up to that date.
   const standing = data.workers.map((w) => {
     const days = individualAttendance.filter((a) => a.workerId === w.id && a.date <= duesAsOf);
-    const earned = w.isTeam ? (w.date <= duesAsOf ? w.amount : 0) : days.reduce((s, a) => s + wageOf(a), 0);
-    const paid = allPayments.filter((p) => p.workerId === w.id && p.date <= duesAsOf).reduce((s, p) => s + p.amount, 0);
+    const earned = w.isTeam ? (w.date <= duesAsOf ? w.amount : 0) : addMoney(days.map(wageOf));
+    const paid = addMoney(w.payments.filter((p) => p.date <= duesAsOf).map((p) => p.amount));
     const worked = w.isTeam ? (w.date <= duesAsOf ? w.date : null) : (days.filter((a) => a.status !== "absent").map((a) => a.date).sort().at(-1) ?? null);
-    return { worker: w, line: { name: w.name, kind: w.isTeam ? ("Team" as const) : ("Worker" as const), lastWorked: worked, earned, paid, due: earned - paid } };
+    return { worker: w, line: { name: w.name, kind: w.isTeam ? ("Team" as const) : ("Worker" as const), lastWorked: worked, earned, paid, due: toPaise(earned - paid) } };
   });
   const dues: DueLine[] = standing
     .map((s) => s.line)
@@ -177,11 +187,11 @@ export function buildPeriodReport(data: ReportData, mode: PeriodMode, date: stri
     .map((s) => ({ ...s.worker, due: s.line.due }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const materialTotal = materials.reduce((s, m) => s + m.amount, 0);
-  const labourTotal = labour.reduce((s, l) => s + l.amount, 0);
-  const transportTotal = transport.reduce((s, t) => s + t.amount, 0);
+  const materialTotal = addMoney(materials.map((m) => m.amount));
+  const labourTotal = addMoney(labour.map((l) => l.amount));
+  const transportTotal = addMoney(transport.map((t) => t.amount));
   // Still owed on this period's material and transport bills ("Due" in full, "Part paid" the rest).
-  const billsDue = [...materials, ...transport].reduce((s, b) => s + b.balance, 0);
+  const billsDue = addMoney([...materials, ...transport].map((b) => b.balance));
   return {
     mode,
     from,
@@ -197,10 +207,10 @@ export function buildPeriodReport(data: ReportData, mode: PeriodMode, date: stri
       materials: materialTotal,
       labour: labourTotal,
       transport: transportTotal,
-      spent: materialTotal + labourTotal + transportTotal,
+      spent: addMoney([materialTotal, labourTotal, transportTotal]),
       billsDue,
-      paid: payments.reduce((s, p) => s + p.amount, 0),
-      due: dues.reduce((s, d) => s + d.due, 0),
+      paid: addMoney(payments.map((p) => p.amount)),
+      due: addMoney(dues.map((d) => d.due)),
     },
   };
 }

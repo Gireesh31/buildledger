@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { Text } from "../../../src/text";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
 import { projectStatuses, projectTypes } from "@/lib/validation";
-import { computeLedger, LEDGER_COLLECTIONS, outstandingBills } from "@/lib/ledger";
+import { computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
 import { loadCollections, loadProject, useLoad, useProjectId } from "../../../src/data";
 import { colors } from "../../../src/theme";
 import { Card, Empty, Loading, Message, Screen, StatTile, TileGrid } from "../../../src/ui";
@@ -15,11 +15,10 @@ export default function Overview() {
   const navigation = useNavigation<{ navigate: (screen: string, params?: { show: string }) => void }>();
   const { data, error, refreshing, onRefresh } = useLoad(async () => {
     const [project, records] = await Promise.all([loadProject(id), loadCollections(id, LEDGER_COLLECTIONS)]);
-    return { project, records, ledger: computeLedger({ project, ...records }) };
+    return { project, ledger: computeLedger({ project, ...records }) };
   }, `overview:${id}`);
   if (!data) return error ? <Screen onRefresh={onRefresh}><Message text={error} /></Screen> : <Loading />;
-  const { project, ledger, records } = data;
-  const bills = outstandingBills([...records.materials, ...records.transport]);
+  const { project, ledger } = data;
   const largest = ledger.byCategory[0]?.amount ?? 0;
 
   return (
@@ -42,6 +41,7 @@ export default function Overview() {
         <StatTile label="Materials" value={formatINR(ledger.materialTotal)} />
         <StatTile label="Labour" value={formatINR(ledger.labourCost)} />
         <StatTile label="Transport" value={formatINR(ledger.transportTotal)} />
+        <StatTile label="Paid out" value={formatINR(ledger.paidTotal)} />
         <StatTile label="Cost per sq ft" value={ledger.costPerSqft !== null ? formatINR(ledger.costPerSqft) : "—"} />
         <StatTile
           label="Owed to workers"
@@ -51,9 +51,9 @@ export default function Overview() {
         />
         <StatTile
           label="Unpaid bills"
-          value={formatINR(bills.amount)}
-          hint={`${bills.count} bill${bills.count === 1 ? "" : "s"}`}
-          critical={bills.amount > 0}
+          value={formatINR(ledger.billsDue)}
+          hint={`${ledger.billsDueCount} bill${ledger.billsDueCount === 1 ? "" : "s"}`}
+          critical={ledger.billsDue > 0}
           onPress={() => navigation.navigate("dues", { show: "bills" })}
         />
       </TileGrid>

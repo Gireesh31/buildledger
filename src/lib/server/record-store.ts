@@ -22,25 +22,43 @@ const fromRow = (row: RecordRow): LedgerRecord => ({
   updatedAt: iso(row.updated_at)!,
 });
 
-export async function listRecords(collection: CollectionName, projectId: string): Promise<LedgerRecord[]> {
-  if (!isUuid(projectId)) return [];
-  const rows = must(
-    await (await db()).from("records").select("*").eq("project_id", projectId).eq("collection", collection).order("created_at"),
-  ) as RecordRow[];
-  return rows.map(fromRow);
+/**
+ * Every matching row. Supabase returns at most 1,000 rows at a time and a busy site's attendance passes that,
+ * so this keeps asking until there are none left (a missing page would make the totals too low).
+ */
+const PAGE = 1000;
+async function allRows(projectId: string, names: readonly CollectionName[]): Promise<RecordRow[]> {
+  const client = await db();
+  const rows: RecordRow[] = [];
+  for (;;) {
+    const page = must(
+      await client
+        .from("records")
+        .select("*")
+        .eq("project_id", projectId)
+        .in("collection", names)
+        .order("created_at")
+        .order("id") // a day's attendance shares one created_at: the id keeps the pages in step
+        .range(rows.length, rows.length + PAGE - 1),
+    ) as RecordRow[];
+    rows.push(...page);
+    if (page.length < PAGE) return rows;
+  }
 }
 
-/** Loads several collections for one project in one query. */
+export async function listRecords(collection: CollectionName, projectId: string): Promise<LedgerRecord[]> {
+  if (!isUuid(projectId)) return [];
+  return (await allRows(projectId, [collection])).map(fromRow);
+}
+
+/** Loads several collections for one project together. */
 export async function loadRecords<const T extends CollectionName>(
   projectId: string,
   names: readonly T[],
 ): Promise<Record<T, LedgerRecord[]>> {
   const result = Object.fromEntries(names.map((name) => [name, [] as LedgerRecord[]])) as Record<T, LedgerRecord[]>;
   if (!isUuid(projectId) || names.length === 0) return result;
-  const rows = must(
-    await (await db()).from("records").select("*").eq("project_id", projectId).in("collection", names).order("created_at"),
-  ) as RecordRow[];
-  for (const row of rows) result[row.collection as T].push(fromRow(row));
+  for (const row of await allRows(projectId, names)) result[row.collection as T].push(fromRow(row));
   return result;
 }
 

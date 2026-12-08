@@ -6,11 +6,14 @@ import { catalogs, type Catalog, type CatalogName } from "@/lib/catalogs";
 import {
   computeField,
   getCollection,
+  hasPayment,
   isFieldInForm,
+  isFieldRequired,
   paymentRowsFor,
   paymentsTotal,
   readPaymentRows,
   readPayments,
+  withFormChange,
   type CollectionName,
   type FieldDef,
   type Option,
@@ -84,7 +87,7 @@ export function RecordForm({
     setItems((list) =>
       list.map((item, i) => {
         if (i !== index) return item;
-        const next = { ...item, [name]: value };
+        const next = withFormChange(item, name, value);
         // Choosing a material from the list fills in its usual unit (cement → bag, steel → ton …).
         if (picker?.unitField && name === picker.choiceField) {
           const unit = picker.items.find((p) => p.value === value)?.unit;
@@ -136,7 +139,7 @@ export function RecordForm({
     // Saved one by one; if one fails, the saved ones leave the form so a retry doesn't duplicate them.
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
-      const body = Object.fromEntries(def.fields.filter((f) => isFieldInForm(f, item)).map((f) => [f.name, item[f.name]]));
+      const body = Object.fromEntries(def.fields.filter((f) => isFieldInForm(f, item, record !== undefined)).map((f) => [f.name, item[f.name]]));
       try {
         await api(record ? `${base}/${record.id}` : base, { method: record ? "PUT" : "POST", body });
       } catch (e) {
@@ -189,11 +192,11 @@ export function RecordForm({
             </View>
           ) : null}
 
-          {def.fields
-            .filter((f) => isFieldInForm(f, item))
+          {paymentInOrder(def.fields.filter((f) => isFieldInForm(f, item, record !== undefined)))
+            .map((f) => ({ ...f, required: isFieldRequired(f, item) }))
             .map((field) =>
               field.kind === "payments" ? (
-                <PaymentRowsInput key={field.name} value={item[field.name] ?? ""} settled={item.paymentStatus !== "partial"} onChange={(v) => set(index, field.name, v)} />
+                <PaymentRowsInput key={field.name} value={item[field.name] ?? ""} status={item.paymentStatus} onChange={(v) => set(index, field.name, v)} />
               ) : (
                 <Field key={field.name} label={field.label} required={field.required}>
                   <FieldInput field={field} value={item[field.name] ?? ""} options={field.kind === "ref" ? refOptions : undefined} onChange={(v) => set(index, field.name, v)} />
@@ -210,7 +213,7 @@ export function RecordForm({
               </View>
             ))}
 
-          {item.paymentStatus === "partial"
+          {item.paymentStatus === "partial" || (item.paymentStatus === "due" && (record !== undefined || hasPayment(item.payments)))
             ? (() => {
                 // Bills: the calculated total and paidAmount. Teams: their fixed amount and amountPaid.
                 const total = totalOf(item) || Number(item.amount) || 0;
@@ -231,6 +234,7 @@ export function RecordForm({
                           ? `Balance due ${formatINR(balance, true)}`
                           : `That's ${formatINR(-balance, true)} more than the total`}
                     </Text>
+                    {item.paymentStatus === "due" && paid > 0 && balance > 0 ? <Text style={{ color: colors.muted, fontSize: 13 }}>Saving marks it Part paid.</Text> : null}
                   </View>
                 );
               })()
@@ -281,7 +285,8 @@ function FieldInput({ field, value, onChange, options }: { field: FieldDef; valu
     case "date":
       return <DateInput value={value} onChange={onChange} />;
     case "radio":
-      return <ChoiceInput value={value} options={field.options ?? []} onChange={onChange} />;
+      // A choice that can be left empty is cleared by tapping it again.
+      return <ChoiceInput value={value} options={field.options ?? []} onChange={(v) => onChange(!field.required && v === value ? "" : v)} />;
     case "select":
     case "ref":
       return <SelectInput title={field.label} value={value} options={(field.kind === "ref" ? options : field.options) ?? []} onChange={onChange} />;
@@ -298,11 +303,19 @@ function FieldInput({ field, value, onChange, options }: { field: FieldDef; valu
   }
 }
 
+/** The payment questions in the order you answer them, as on the website: status, amount paid, then how it was paid. */
+function paymentInOrder(fields: FieldDef[]): FieldDef[] {
+  const order = ["paymentStatus", "amountPaid", "payments", "paymentMode"];
+  const questions = order.flatMap((name) => fields.filter((f) => f.name === name));
+  return fields.map((f) => (order.includes(f.name) ? questions.shift()! : f));
+}
+
 /**
  * Part payments: one row per payment, the amount with its date on the right. The last row is empty, ready for
- * the next payment, so every time a part-paid entry is edited there's a new box to fill in.
+ * the next payment, so every time a part-paid or due entry is edited there's a new box to fill in.
  */
-function PaymentRowsInput({ value, settled, onChange }: { value: string; settled: boolean; onChange: (value: string) => void }) {
+function PaymentRowsInput({ value, status, onChange }: { value: string; status: string; onChange: (value: string) => void }) {
+  const settled = status === "paid";
   const rows = readPaymentRows(value);
   const total = paymentsTotal(readPayments(value));
   const update = (index: number, change: Partial<{ amount: string; date: string }>) => {
@@ -318,7 +331,7 @@ function PaymentRowsInput({ value, settled, onChange }: { value: string; settled
       <View style={{ flexDirection: "row", gap: 10, paddingRight: 34 }}>
         <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: colors.text }}>
           {settled ? "Payments made" : "Amount paid "}
-          {settled ? null : <Text style={{ color: colors.critical }}>*</Text>}
+          {status !== "partial" ? null : <Text style={{ color: colors.critical }}>*</Text>}
         </Text>
         <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: colors.text }}>Paid on</Text>
       </View>

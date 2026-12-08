@@ -4,6 +4,7 @@
  * cells hold plain amounts with two decimals, which keeps the digits lined up.
  */
 import { formatDate } from "@/lib/format";
+import { addMoney } from "@/lib/ledger";
 import { PAYMENT_STATUS_LABEL, type PeriodReport } from "@/lib/period-report";
 
 const status = (value: string) => PAYMENT_STATUS_LABEL[value] ?? "-";
@@ -107,9 +108,9 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
       ["Labour (workers & teams)", money(t.labour)],
       ["Transport & machinery", money(t.transport)],
       ["Total spent", money(t.spent)],
-      ["Still owed on material & transport bills", money(t.billsDue)],
       ["Paid out", money(t.paid)],
-      [`Outstanding dues as of ${formatDate(report.duesAsOf)}`, money(t.due)],
+      [`Owed to workers as of ${formatDate(report.duesAsOf)}`, money(t.due)],
+      ["Unpaid bills (materials & transport)", money(t.billsDue)],
     ],
     1,
   );
@@ -132,7 +133,7 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
         m.balance > 0 ? money(m.balance) : "-",
       ]),
       [3, 4, 7, 8, 9],
-      ["Total", "", "", "", "", "", "", money(report.materials.reduce((s, m) => s + m.paidAmount, 0)), money(t.materials), money(report.materials.reduce((s, m) => s + m.balance, 0))],
+      ["Total", "", "", "", "", "", "", money(addMoney(report.materials.map((m) => m.paidAmount))), money(t.materials), money(addMoney(report.materials.map((m) => m.balance)))],
     );
 
   // Same columns as the Labour page list; "Due" is as of the end of the period.
@@ -160,11 +161,11 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
         "",
         "",
         "",
-        money(report.workers.reduce((s, w) => s + (w.isTeam ? w.amount : 0), 0)),
-        money(report.workers.reduce((s, w) => s + w.amountPaid, 0)),
+        money(addMoney(report.workers.map((w) => (w.isTeam ? w.amount : 0)))),
+        money(addMoney(report.workers.map((w) => w.amountPaid))),
         "",
         "",
-        money(report.workers.reduce((s, w) => s + Math.max(0, w.due), 0)),
+        money(addMoney(report.workers.map((w) => Math.max(0, w.due)))),
       ],
     );
 
@@ -207,23 +208,23 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
         "",
         "",
         "",
-        money(report.transport.reduce((s, v) => s + v.paidAmount, 0)),
+        money(addMoney(report.transport.map((v) => v.paidAmount))),
         money(t.transport),
-        money(report.transport.reduce((s, v) => s + v.balance, 0)),
+        money(addMoney(report.transport.map((v) => v.balance))),
       ],
     );
 
-  pdf.heading("Paid to workers & teams");
+  pdf.heading("Payments made");
   if (report.payments.length === 0) pdf.note("Nothing paid in this period.");
   else
     pdf.table(
-      ["Date", "Paid to", "Amount (Rs.)"],
-      report.payments.map((p) => [formatDate(p.date), p.payee, money(p.amount)]),
-      2,
-      ["Total", "", money(t.paid)],
+      ["Date", "Paid for", "Type", "Amount (Rs.)"],
+      report.payments.map((p) => [formatDate(p.date), p.payee, p.kind, money(p.amount)]),
+      3,
+      ["Total", "", "", money(t.paid)],
     );
 
-  pdf.heading(`Outstanding dues as of ${formatDate(report.duesAsOf)}`);
+  pdf.heading(`Owed to workers as of ${formatDate(report.duesAsOf)}`);
   if (report.dues.length === 0) pdf.note("Nothing owed. All workers and teams are settled.");
   else
     pdf.table(

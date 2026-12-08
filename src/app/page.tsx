@@ -2,8 +2,10 @@ import {
   ArrowRight,
   Building2,
   FolderKanban,
+  IndianRupee,
   PiggyBank,
   Plus,
+  ReceiptText,
   Users,
   Wallet,
 } from "lucide-react";
@@ -16,7 +18,7 @@ import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { BudgetMeter, buttonClass, EmptyState, IconChip, stagger, StatTile, type Accent } from "@/components/ui/primitives";
 import { formatINR, formatINRCompact } from "@/lib/format";
-import { computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
+import { addLedgers, computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
 import { listAccessibleProjects } from "@/lib/server/access";
 import { listLiveAnnouncements, loadAppConfig } from "@/lib/server/app-settings";
 import { loadRecords } from "@/lib/server/record-store";
@@ -70,14 +72,7 @@ async function Dashboard({ user }: { user: User }) {
       return { project, role, ledger: computeLedger({ project, ...records }) };
     }),
   );
-  const totals = rows.reduce(
-    (acc, { ledger }) => ({
-      spent: acc.spent + ledger.totalCost,
-      budget: acc.budget + ledger.budget,
-      due: acc.due + ledger.workerDueTotal,
-    }),
-    { spent: 0, budget: 0, due: 0 },
-  );
+  const totals = addLedgers(rows.map((r) => r.ledger));
   const active = rows.filter((r) => r.project.status === "active").length;
 
   return (
@@ -97,18 +92,28 @@ async function Dashboard({ user }: { user: User }) {
         <AnnouncementBar announcements={announcements} />
       </div>
 
-      <div className="mb-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatTile index={0} icon={FolderKanban} accent="orange" label="Projects" value={String(rows.length)} hint={`${active} in progress`} />
-        <StatTile index={1} icon={Wallet} accent="blue" label="Total spent" value={formatINR(totals.spent)} hint="Materials + labour + transport" />
-        <StatTile index={2} icon={PiggyBank} accent="green" label="Total budget" value={formatINR(totals.budget)} />
+        <StatTile index={1} icon={PiggyBank} accent="green" label="Total budget" value={formatINR(totals.budget)} />
+        <StatTile index={2} icon={IndianRupee} accent="orange" label="Total spent" value={formatINR(totals.spent)} hint="Materials + labour + transport" />
+        <StatTile index={3} icon={Wallet} accent="blue" label="Paid out" value={formatINR(totals.paid)} hint="Bills, workers and teams paid so far" />
         <StatTile
-          index={3}
+          index={4}
           icon={Users}
           accent="rose"
           label="Owed to workers"
-          value={formatINR(totals.due)}
+          value={formatINR(totals.workersDue)}
           hint="Wages and team amounts not yet paid"
-          tone={totals.due > 0 ? "critical" : undefined}
+          tone={totals.workersDue > 0 ? "critical" : undefined}
+        />
+        <StatTile
+          index={5}
+          icon={ReceiptText}
+          accent="rose"
+          label="Unpaid bills"
+          value={formatINR(totals.billsDue)}
+          hint={totals.billsDueCount > 0 ? `${totals.billsDueCount} bill${totals.billsDueCount === 1 ? "" : "s"} not fully paid` : "No unpaid bills"}
+          tone={totals.billsDue > 0 ? "critical" : undefined}
         />
       </div>
 

@@ -4,7 +4,7 @@ import { ExportPdfButton } from "@/components/reports/ExportPdfButtons";
 import { RecordManager } from "@/components/records/RecordManager";
 import { PageHeader, StatTile } from "@/components/ui/primitives";
 import { formatINR, formatNumber } from "@/lib/format";
-import { balanceDue, outstandingBills } from "@/lib/ledger";
+import { addMoney, balanceDue, outstandingBills } from "@/lib/ledger";
 import { canWrite } from "@/lib/server/access";
 import { listAttachments } from "@/lib/server/attachment-store";
 import { requireFeature, requirePageAccess } from "@/lib/server/page-data";
@@ -21,7 +21,7 @@ export default async function TransportPage({ params }: PageProps<"/projects/[pr
     listAttachments(projectId),
   ]);
   await requireFeature("transport");
-  const total = vehicles.reduce((s, v) => s + (typeof v.amount === "number" ? v.amount : 0), 0);
+  const total = addMoney(vehicles.map((v) => Number(v.amount) || 0));
   const due = outstandingBills(vehicles);
   const hours = vehicles.reduce((s, v) => s + (v.chargeType === "hourly" && typeof v.hours === "number" ? v.hours : 0), 0);
 

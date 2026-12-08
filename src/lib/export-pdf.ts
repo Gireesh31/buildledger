@@ -4,7 +4,7 @@
  */
 import { choiceLabel, getCollection, isFieldVisible, paymentsText, type CollectionName, type FieldDef } from "@/lib/collections";
 import { formatDate } from "@/lib/format";
-import { balanceDue } from "@/lib/ledger";
+import { addMoney, balanceDue, billPaid } from "@/lib/ledger";
 import type { LedgerRecord } from "@/lib/types";
 
 const fetchRecords = async (projectId: string, collection: CollectionName): Promise<LedgerRecord[]> => {
@@ -35,6 +35,7 @@ export async function downloadCollectionPdf(
 
   const show = (field: FieldDef, record: LedgerRecord): string => {
     const value = record[field.name];
+    if (field.name === "paidAmount") return billPaid(record) > 0 ? money(billPaid(record)) : "-";
     if (value === undefined || value === "" || !isFieldVisible(field, record)) return "-";
     if (field.kind === "money") return money(Number(value));
     if (field.kind === "number") return Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -62,12 +63,12 @@ export async function downloadCollectionPdf(
   ];
 
   // Totals for the total amount, the amount paid on part-paid bills, and the balance due.
-  const sum = (pick: (r: LedgerRecord) => number) => money(records.reduce((s, r) => s + pick(r), 0));
+  const sum = (pick: (r: LedgerRecord) => number) => money(addMoney(records.map(pick)));
   const totals: Record<number, string> = {};
   const amountIndex = fields.findIndex((f) => f.name === "amount" && !f.showIf);
   if (amountIndex >= 0) totals[amountIndex] = sum((r) => (typeof r.amount === "number" ? r.amount : 0));
   const paidIndex = fields.findIndex((f) => f.name === "paidAmount");
-  if (paidIndex >= 0) totals[paidIndex] = sum((r) => (r.paymentStatus === "partial" ? Number(r.paidAmount) || 0 : 0));
+  if (paidIndex >= 0) totals[paidIndex] = sum(billPaid);
   if (hasBalance) totals[fields.length] = sum((r) => balanceDue(r));
 
   await downloadTablePdf({
