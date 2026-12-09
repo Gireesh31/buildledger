@@ -65,9 +65,8 @@ export default async function TransportPage({ params }: PageProps<"/projects/[pr
         ]}
         catalog="vehicle"
         attachments={attachments.filter((a) => a.collection === "transport")}
-        attachmentKind="bill"
         title="Vehicles hired"
-        emptyText="No vehicles yet. Tap + on a vehicle to add it."
+        emptyText="No vehicles yet. Tap a vehicle above to add it."
       />
     </div>
   );

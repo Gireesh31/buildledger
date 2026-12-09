@@ -62,7 +62,6 @@ export default async function MaterialsPage({ params }: PageProps<"/projects/[pr
           },
         ]}
         attachments={attachments.filter((a) => a.collection === "materials")}
-        attachmentKind="bill"
         catalog="material"
         title="Material list"
         emptyText="No materials yet. Add your first purchase above."

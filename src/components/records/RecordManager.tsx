@@ -81,6 +81,8 @@ export function RecordManager({
     for (const a of attachments) if (a.recordId) map.set(a.recordId, [...(map.get(a.recordId) ?? []), a]);
     return map;
   }, [attachments]);
+  // Files already attached to entries stay listed, even where new ones are no longer added on the form.
+  const fileKind = attachmentKind ?? (attachments.some((a) => a.recordId) ? attachments.find((a) => a.recordId)!.kind : undefined);
 
   // Conditional fields (e.g. daily wage vs team amount) get a column too and show "—" where they don't apply.
   const columns = def.fields.filter((f) => !f.hideInTable);
@@ -353,7 +355,7 @@ export function RecordManager({
                     {column.label}
                   </th>
                 ))}
-                {attachmentKind && <th className="px-3 py-2 font-medium">{attachmentKind === "bill" ? "Bill" : "Photos"}</th>}
+                {fileKind && <th className="px-3 py-2 font-medium">{fileKind === "bill" ? "Bill" : "Photos"}</th>}
                 {canEdit && <th className="px-3 py-2" aria-label="Actions" />}
               </tr>
             </thead>
@@ -383,7 +385,7 @@ export function RecordManager({
                       </td>
                     );
                   })}
-                  {attachmentKind && (
+                  {fileKind && (
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap gap-1">
                         {(filesByRecord.get(record.id) ?? []).map((file, i) => (
@@ -425,7 +427,7 @@ export function RecordManager({
                   {extraColumns.map((column) => (
                     <td key={column.label} />
                   ))}
-                  {attachmentKind && <td />}
+                  {fileKind && <td />}
                   {canEdit && <td />}
                 </tr>
               </tfoot>

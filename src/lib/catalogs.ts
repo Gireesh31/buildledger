@@ -54,9 +54,8 @@ export const catalogs = {
     ],
   },
   vehicle: {
-    prompt: "Tap + to add a vehicle (each tap adds an hour)",
+    prompt: "Tap a picture to add that vehicle",
     choiceField: "vehicle",
-    counter: true,
     countField: "hours",
     onAdd: { chargeType: "hourly" },
     collection: "transport",
