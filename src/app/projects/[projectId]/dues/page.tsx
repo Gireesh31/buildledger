@@ -62,7 +62,7 @@ export default async function DuesPage({ params, searchParams }: PageProps<"/pro
             <ul className="divide-y divide-foreground/[0.07]">
               {bills.map((b) => (
                 <li key={`${b.collection}-${b.id}`}>
-                  <Link href={`${base}/${b.collection}`} className="flex items-center justify-between gap-3 py-3 text-sm hover:bg-brand-soft/40">
+                  <Link href={`${base}/${b.collection}?entry=${b.id}`} className="flex items-center justify-between gap-3 py-3 text-sm hover:bg-brand-soft/40">
                     <div className="min-w-0">
                       <p className="truncate font-medium">
                         {b.title} <span className="font-normal text-foreground/50">· {b.collection === "materials" ? "Material" : "Transport"}</span>
@@ -96,7 +96,7 @@ export default async function DuesPage({ params, searchParams }: PageProps<"/pro
             <ul className="divide-y divide-foreground/[0.07]">
               {owed.map((w) => (
                 <li key={w.id}>
-                  <Link href={`${base}/labour`} className="flex items-center justify-between gap-3 py-3 text-sm hover:bg-brand-soft/40">
+                  <Link href={`${base}/labour?entry=${w.id}`} className="flex items-center justify-between gap-3 py-3 text-sm hover:bg-brand-soft/40">
                     <div className="flex min-w-0 items-center gap-3">
                       <Users className="h-4 w-4 shrink-0 text-foreground/45" aria-hidden />
                       <div className="min-w-0">

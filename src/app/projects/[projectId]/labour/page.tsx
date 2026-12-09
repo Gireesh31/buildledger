@@ -14,8 +14,10 @@ import { pageRecords } from "@/lib/server/page-cache";
 
 export const metadata: Metadata = { title: "Labour" };
 
-export default async function LabourPage({ params }: PageProps<"/projects/[projectId]/labour">) {
+export default async function LabourPage({ params, searchParams }: PageProps<"/projects/[projectId]/labour">) {
   const { projectId } = await params;
+  // Opened from the Dues page: that entry is shown in the saved entries.
+  const { entry } = await searchParams;
   // The data loads alongside the access check (it's only shown once that passes), not after it.
   const [{ project, role }, records] = await Promise.all([requirePageAccess(projectId, "labour"), pageRecords(projectId, LEDGER_COLLECTIONS)]);
   const { workerDues, labourCost } = computeLedger({ project, ...records });
@@ -41,6 +43,7 @@ export default async function LabourPage({ params }: PageProps<"/projects/[proje
       />
 
       <RecordManager
+        focusEntry={typeof entry === "string" ? entry : undefined}
         formFirst
         multiple
         projectId={projectId}

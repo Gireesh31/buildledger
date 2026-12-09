@@ -19,7 +19,7 @@ type Show = "bills" | "workers";
 export default function Dues() {
   const id = useProjectId();
   const params = useLocalSearchParams<{ show?: string }>();
-  const navigation = useNavigation<{ navigate: (screen: string) => void }>();
+  const navigation = useNavigation<{ navigate: (screen: string, params?: { entry: string }) => void }>();
   const [show, setShow] = useState<Show>(params.show === "workers" ? "workers" : "bills");
   // Tapping the other Overview tile later opens this screen again with a new "show".
   useEffect(() => setShow(params.show === "workers" ? "workers" : "bills"), [params.show]);
@@ -98,7 +98,7 @@ export default function Dues() {
                   .join(" · "),
                 b.balance,
                 b.status === "partial" ? "Part paid" : "Due",
-                () => navigation.navigate(b.collection),
+                () => navigation.navigate(b.collection, { entry: b.id }),
               ),
             )
           )}
@@ -117,7 +117,7 @@ export default function Dues() {
                   : `${formatNumber(w.days)} day${w.days === 1 ? "" : "s"} × ${formatINR(w.dailyWage)} · Paid ${formatINR(w.paid)}`,
                 w.due,
                 null,
-                () => navigation.navigate("labour"),
+                () => navigation.navigate("labour", { entry: w.id }),
               ),
             )
           )}

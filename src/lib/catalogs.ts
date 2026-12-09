@@ -64,6 +64,7 @@ export const catalogs = {
       { value: "hitachi", step: 1, caption: "hours", image: "/photos/vehicles/hitachi.webp" },
       { value: "crane", step: 1, caption: "hours", image: "/photos/vehicles/crane.webp" },
       { value: "truck", step: 1, caption: "hours", image: "/photos/vehicles/truck.webp" },
+      { value: "small_truck", step: 1, caption: "hours", image: "/photos/vehicles/small-truck.webp" },
       { value: "tractor", step: 1, caption: "hours", image: "/photos/vehicles/tractor.webp" },
       { value: "mixer", step: 1, caption: "hours", image: "/photos/vehicles/mixer.webp" },
       { value: "roller", step: 1, caption: "hours", image: "/photos/vehicles/roller.webp" },

@@ -2,7 +2,7 @@
 
 import { CircleCheck, List, Pencil, Plus, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { PaymentStatusBadge } from "@/components/ui/PaymentStatusBadge";
 import { buttonClass, EmptyState, inputClass } from "@/components/ui/primitives";
 import { paymentsText, choiceLabel, getCollection, type CollectionName, type FieldDef, type Option } from "@/lib/collections";
@@ -35,6 +35,8 @@ interface RecordManagerProps {
   emptyText?: string;
   /** Calculated columns from the page, e.g. a worker's amount due. Keyed by record id. */
   extraColumns?: ExtraColumn[];
+  /** An entry to show and scroll to when the page opens (from the Dues page): the saved entries open with it highlighted. */
+  focusEntry?: string;
 }
 
 export interface ExtraColumn {
@@ -57,6 +59,7 @@ export function RecordManager({
   title,
   emptyText,
   extraColumns = [],
+  focusEntry,
 }: RecordManagerProps) {
   const def = getCollection(collection);
   const router = useRouter();
@@ -64,11 +67,18 @@ export function RecordManager({
   const [editing, setEditing] = useState<LedgerRecord | "new" | null>(formFirst && canEdit ? "new" : null);
   // Bumped after each save so the always-open form starts fresh.
   const [formKey, setFormKey] = useState(0);
-  const [showList, setShowList] = useState(!formFirst || !canEdit);
+  const [showList, setShowList] = useState(!formFirst || !canEdit || Boolean(focusEntry));
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const formTop = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(STEP);
+
+  // Opened from the Dues page: bring that entry into view (the phone cards or the table, whichever is showing).
+  useEffect(() => {
+    if (!focusEntry) return;
+    const target = [...document.querySelectorAll<HTMLElement>(`[data-entry="${CSS.escape(focusEntry)}"]`)].find((el) => el.offsetParent !== null);
+    target?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [focusEntry]);
 
   const refLabels = useMemo(() => {
     const map = new Map<string, string>();
@@ -205,7 +215,9 @@ export function RecordManager({
     </div>
   );
 
-  const shown = visible.slice(0, limit);
+  // An entry opened from the Dues page is always in the list, however far down it is.
+  const focusIndex = focusEntry ? visible.findIndex((record) => record.id === focusEntry) : -1;
+  const shown = visible.slice(0, Math.max(limit, focusIndex + 1));
 
   return (
     <section className="flex flex-col gap-3">
@@ -269,7 +281,11 @@ export function RecordManager({
             );
             const files = filesByRecord.get(record.id) ?? [];
             return (
-              <li key={record.id} className="rounded-xl border border-foreground/[0.07] bg-surface p-4 shadow-sm">
+              <li
+                key={record.id}
+                data-entry={record.id}
+                className={`rounded-xl border bg-surface p-4 shadow-sm ${record.id === focusEntry ? "border-brand ring-2 ring-brand/30" : "border-foreground/[0.07]"}`}
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{titleField ? display(titleField, record) : def.singular}</p>
@@ -361,7 +377,11 @@ export function RecordManager({
             </thead>
             <tbody className="divide-y divide-foreground/10">
               {shown.map((record) => (
-                <tr key={record.id} className="align-top transition-colors hover:bg-brand-soft/40">
+                <tr
+                  key={record.id}
+                  data-entry={record.id}
+                  className={`align-top transition-colors hover:bg-brand-soft/40 ${record.id === focusEntry ? "bg-brand-soft/60 outline outline-2 outline-brand" : ""}`}
+                >
                   {columns.map((field, i) => (
                     <td
                       key={field.name}

@@ -1,3 +1,4 @@
+import { useLocalSearchParams, useNavigation } from "expo-router";
 import { List } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import type { CatalogName } from "@/lib/catalogs";
@@ -44,14 +45,23 @@ export function EntryPage({
   const reload = async (pull = false) => void (await Promise.all([shared.reload(pull), inShared ? null : own.reload(pull)]));
   const onRefresh = () => reload(true);
   const [showSaved, setShowSaved] = useState(false);
+  // Opened from the Dues page: that entry is shown first, ready to edit, until it's closed.
+  const { entry } = useLocalSearchParams<{ entry?: string }>();
+  const navigation = useNavigation<{ setParams: (params: { entry?: string }) => void }>();
   const [savedNote, setSavedNote] = useState<string | null>(null);
 
   if (!data) return error ? <Screen onRefresh={onRefresh}>{<Message text={error} />}</Screen> : <Loading />;
   const editable = canWrite(data.project.role);
+  const focused = entry ? data.records.find((record) => record.id === entry) : undefined;
 
   return (
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
       {error ? <Message text={error} /> : null}
+      {focused ? <SectionTitle text="Opened from Dues" /> : null}
+      {focused ? (
+        <RecordList projectId={id} collection={collection} records={[focused]} canEdit={editable} extras={extras?.(data.records)} catalog={catalog} onChanged={() => void reload()} />
+      ) : null}
+      {focused ? <Button tone="ghost" label="Close" onPress={() => navigation.setParams({ entry: undefined })} /> : null}
       {header?.(data.records)}
       {savedNote ? <Message tone="success" text={savedNote} /> : null}
       {editable ? (

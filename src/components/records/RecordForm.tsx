@@ -306,7 +306,7 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
                 </div>
               ))}
 
-            {(item.paymentStatus === "partial" || (item.paymentStatus === "due" && (record !== undefined || hasPayment(item.payments) || def.fields.some((f) => f.kind === "payments" && f.rowsWhenDue)))) &&
+            {(item.paymentStatus === "partial" || (item.paymentStatus === "due" && (record !== undefined || hasPayment(item.payments)))) &&
               (() => {
                 // Bills: the calculated total and paidAmount. Teams: their fixed amount and amountPaid (a worker's total comes from attendance).
                 const total = def.fields.filter((f) => f.computed).reduce((s, f) => s + computeField(def, f, item), 0) || Number(item.amount) || 0;

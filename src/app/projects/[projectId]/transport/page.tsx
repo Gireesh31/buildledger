@@ -12,8 +12,10 @@ import { pageAttachments, pageRecords } from "@/lib/server/page-cache";
 
 export const metadata: Metadata = { title: "Transport" };
 
-export default async function TransportPage({ params }: PageProps<"/projects/[projectId]/transport">) {
+export default async function TransportPage({ params, searchParams }: PageProps<"/projects/[projectId]/transport">) {
   const { projectId } = await params;
+  // Opened from the Dues page: that entry is shown in the saved entries.
+  const { entry } = await searchParams;
   // The data loads alongside the access check (it's only shown once that passes), not after it.
   const [{ project, role }, { transport: vehicles }, attachments] = await Promise.all([
     requirePageAccess(projectId, "transport"),
@@ -51,6 +53,7 @@ export default async function TransportPage({ params }: PageProps<"/projects/[pr
         <StatTile index={3} icon={Truck} accent="orange" label="Entries" value={String(vehicles.length)} />
       </div>
       <RecordManager
+        focusEntry={typeof entry === "string" ? entry : undefined}
         formFirst
         multiple
         projectId={projectId}

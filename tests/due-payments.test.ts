@@ -47,13 +47,10 @@ for (const collection of Object.keys(FORMS) as (keyof typeof FORMS)[]) {
     assert.equal((await save(collection, { paymentStatus: "due", paymentMode: "upi", payments: rows(["500", ""]) })).ok, false, "no date");
   });
 
-  test(`${collection}: a Due entry offers a payment row (bills from the start, workers when edited)`, () => {
+  test(`${collection}: the form offers a payment row when a Due entry is edited, not on a new one`, () => {
     const values = { paymentStatus: "due", payments: paymentRowsFor(undefined, "2026-12-08") };
-    const bill = collection !== "workers";
-    assert.equal(isFieldInForm(field("payments"), values), bill);
+    assert.equal(isFieldInForm(field("payments"), values), false);
     assert.equal(isFieldInForm(field("payments"), values, true), true);
-    // Bills: the mode is chosen on the payment row, so there's no separate payment mode on a Due entry.
-    assert.equal(isFieldInForm(field("paymentMode"), values), !bill);
     assert.equal(isFieldRequired(field("paymentMode"), values), false);
     assert.equal(isFieldRequired(field("paymentMode"), { ...values, payments: rows(["5", "2026-12-05"]) }), true);
   });

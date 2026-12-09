@@ -19,6 +19,7 @@ export const catalogImages: Record<string, ImageSourcePropType> = {
   "/photos/vehicles/jcb.webp": require("../assets/catalog/vehicles/jcb.webp"),
   "/photos/vehicles/mixer.webp": require("../assets/catalog/vehicles/mixer.webp"),
   "/photos/vehicles/other.webp": require("../assets/catalog/vehicles/other.webp"),
+  "/photos/vehicles/small-truck.webp": require("../assets/catalog/vehicles/small-truck.webp"),
   "/photos/vehicles/roller.webp": require("../assets/catalog/vehicles/roller.webp"),
   "/photos/vehicles/tanker.webp": require("../assets/catalog/vehicles/tanker.webp"),
   "/photos/vehicles/tractor.webp": require("../assets/catalog/vehicles/tractor.webp"),

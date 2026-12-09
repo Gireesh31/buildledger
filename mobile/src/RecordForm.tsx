@@ -234,7 +234,7 @@ export function RecordForm({
               </View>
             ))}
 
-          {item.paymentStatus === "partial" || (item.paymentStatus === "due" && (record !== undefined || hasPayment(item.payments) || def.fields.some((f) => f.kind === "payments" && f.rowsWhenDue)))
+          {item.paymentStatus === "partial" || (item.paymentStatus === "due" && (record !== undefined || hasPayment(item.payments)))
             ? (() => {
                 // Bills: the calculated total and paidAmount. Teams: their fixed amount and amountPaid.
                 const total = totalOf(item) || Number(item.amount) || 0;

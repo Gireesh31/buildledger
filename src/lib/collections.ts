@@ -49,11 +49,6 @@ export interface FieldDef {
    * shown but not typed; typed in otherwise (e.g. a bill's total when the price per unit isn't known).
    */
   filledBy?: readonly [string, string];
-  /**
-   * On the payment fields: a Due entry offers the payment row (amount, date, mode) from the start, the same as
-   * Part paid, instead of a payment mode on its own. Bills do; a worker's wages are owed before anything is paid.
-   */
-  rowsWhenDue?: boolean;
 }
 
 export interface CollectionDef {
@@ -146,7 +141,7 @@ export const billPaymentStatuses = opts(["advance", "Paid in advance"], ["paid",
 export const paymentModes = opts(["upi", "UPI"], ["cash", "Cash"], ["netbanking", "Net banking"], ["cheque", "Cheque"]);
 
 /** How the money was given: same choice on the material, labour and transport forms. */
-const paymentModeField = { name: "paymentMode", label: "Payment mode", kind: "radio", required: true, optionalWhenDue: true, rowsWhenDue: true, options: paymentModes, group: "Payment" } as const;
+const paymentModeField = { name: "paymentMode", label: "Payment mode", kind: "radio", required: true, optionalWhenDue: true, options: paymentModes, group: "Payment" } as const;
 
 /** Same status field on the material, labour and transport forms. */
 const paymentStatusField = {
@@ -180,7 +175,6 @@ const paymentsField = {
   kind: "payments",
   showIf: { field: "paymentStatus", in: ["partial", "paid", "due"] },
   group: "Payment",
-  rowsWhenDue: true,
 } as const;
 
 export const vehicleTypes = opts(
@@ -188,6 +182,7 @@ export const vehicleTypes = opts(
   ["hitachi", "Hitachi / excavator"],
   ["crane", "Crane"],
   ["truck", "Truck / tipper"],
+  ["small_truck", "Small truck (Tata Ace)"],
   ["tractor", "Tractor"],
   ["mixer", "Concrete mixer"],
   ["roller", "Road roller"],
@@ -277,8 +272,8 @@ export const collections = {
       { name: "amount", label: "Team amount", kind: "money", required: true, showIf: { field: "workerType", in: ["team"] }, group: "Wages & payment" },
       // What's already been paid to this worker or team.
       { name: "amountPaid", label: "Amount paid", kind: "money", group: "Wages & payment", fromPayments: true },
-      { ...paymentsField, group: "Wages & payment", rowsWhenDue: false },
-      { ...paymentModeField, group: "Wages & payment", rowsWhenDue: false },
+      { ...paymentsField, group: "Wages & payment" },
+      { ...paymentModeField, group: "Wages & payment" },
       { ...billPaymentStatusField, group: "Wages & payment" },
     ],
   },
@@ -456,9 +451,9 @@ export function isFieldVisible(field: FieldDef, values: Record<string, unknown>)
 export function isFieldInForm(field: FieldDef, values: Record<string, unknown>, editing = false): boolean {
   if (field.computed || !isFieldVisible(field, values)) return false;
   const open = values.paymentStatus === "partial" || values.paymentStatus === "due";
-  if (field.kind === "payments") return paymentRowsShown(values, editing || field.rowsWhenDue === true);
+  if (field.kind === "payments") return paymentRowsShown(values, editing);
   // Each payment row has its own payment mode, so the entry's one isn't asked for while paying in parts.
-  if (field.optionalWhenDue && open && paymentRowsShown(values, editing || field.rowsWhenDue === true)) return false;
+  if (field.optionalWhenDue && open && paymentRowsShown(values, editing)) return false;
   return !(field.fromPayments && open);
 }
 
