@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { FormMessage, sendJson } from "@/components/auth/form";
 import { buttonClass, inputClass } from "@/components/ui/primitives";
+import { currencies, currencyLabel, DEFAULT_CURRENCY, getCurrency } from "@/lib/currency";
 import { tidyNumberText } from "@/lib/spoken-number";
 import type { Project } from "@/lib/types";
 import { projectStatuses, projectTypes } from "@/lib/validation";
@@ -18,6 +19,7 @@ export type ProjectFieldName =
   | "location"
   | "projectType"
   | "description"
+  | "currency"
   | "budget"
   | "areaSqft"
   | "startDate"
@@ -29,6 +31,7 @@ export const ALL_PROJECT_FIELDS: ProjectFieldName[] = [
   "location",
   "projectType",
   "status",
+  "currency",
   "budget",
   "areaSqft",
   "startDate",
@@ -50,6 +53,8 @@ export function ProjectForm({ project, fields = ALL_PROJECT_FIELDS, submitLabel 
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // The budget box shows the symbol of the currency picked beside it.
+  const [currencyCode, setCurrencyCode] = useState<string>(project?.currency ?? DEFAULT_CURRENCY);
   const show = (name: ProjectFieldName) => fields.includes(name);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -124,9 +129,22 @@ export function ProjectForm({ project, fields = ALL_PROJECT_FIELDS, submitLabel 
             </select>
           </label>
         )}
+        {show("currency") && (
+          <label className="flex flex-col gap-1 text-sm">
+            {label("Currency")}
+            <select name="currency" value={currencyCode} onChange={(e) => setCurrencyCode(e.target.value)} className={inputClass}>
+              {currencies.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {currencyLabel(c)}
+                </option>
+              ))}
+            </select>
+            <span className="text-xs text-foreground/60">Every amount in this project is in this currency. Changing it later relabels amounts; it doesn’t convert them.</span>
+          </label>
+        )}
         {show("budget") && (
           <label className="flex flex-col gap-1 text-sm">
-            {label("Total budget (₹)")}
+            {label(`Total budget (${getCurrency(currencyCode).symbol})`)}
             {/* Text with a number keypad, so voice typing ("45 lakh") isn't thrown away; tidied on leaving the box. */}
             <input name="budget" inputMode="decimal" autoComplete="off" defaultValue={project?.budget} placeholder="e.g. 4500000" onBlur={tidyOnBlur} className={inputClass} />
           </label>

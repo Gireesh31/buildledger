@@ -4,7 +4,7 @@ import { KeepFresh } from "@/components/layout/KeepFresh";
 import Link from "next/link";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { optionLabel, getCollection } from "@/lib/collections";
-import { formatDate, formatINR, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { computeLedger, LEDGER_COLLECTIONS, unpaidBills } from "@/lib/ledger";
 import { requirePageAccess } from "@/lib/server/page-data";
 import { pageRecords } from "@/lib/server/page-cache";
@@ -20,6 +20,7 @@ export default async function DuesPage({ params, searchParams }: PageProps<"/pro
   const show = (await searchParams).show === "workers" ? "workers" : "bills";
   const [{ project }, records] = await Promise.all([requirePageAccess(projectId), pageRecords(projectId, LEDGER_COLLECTIONS)]);
   const ledger = computeLedger({ project, ...records });
+  const money = (value: number | undefined) => formatMoney(value, project.currency);
   const bills = unpaidBills(records.materials, records.transport);
   const owed = ledger.workerDues.filter((w) => w.due > 0);
   const billsTotal = ledger.billsDue;
@@ -37,7 +38,7 @@ export default async function DuesPage({ params, searchParams }: PageProps<"/pro
       }`}
     >
       <span className={`text-sm font-medium ${show === key ? "text-white/80" : "text-foreground/60"}`}>{label}</span>
-      <span className="text-xl font-semibold tabular-nums">{formatINR(amount)}</span>
+      <span className="text-xl font-semibold tabular-nums">{money(amount)}</span>
       <span className={`text-xs ${show === key ? "text-white/75" : "text-foreground/55"}`}>
         {count} {key === "bills" ? (count === 1 ? "bill" : "bills") : count === 1 ? "worker or team" : "workers and teams"}
       </span>
@@ -55,7 +56,7 @@ export default async function DuesPage({ params, searchParams }: PageProps<"/pro
       </div>
 
       {show === "bills" ? (
-        <Card title="Unpaid bills" action={<span className="text-sm font-semibold text-critical tabular-nums">{formatINR(billsTotal)}</span>}>
+        <Card title="Unpaid bills" action={<span className="text-sm font-semibold text-critical tabular-nums">{money(billsTotal)}</span>}>
           {bills.length === 0 ? (
             <EmptyState>Every bill is paid.</EmptyState>
           ) : (
@@ -69,12 +70,12 @@ export default async function DuesPage({ params, searchParams }: PageProps<"/pro
                       </p>
                       <p className="text-xs text-foreground/60">
                         {[formatDate(b.date), b.detail].filter(Boolean).join(" · ")}
-                        {b.status === "partial" ? ` · Paid ${formatINR(b.paid)} of ${formatINR(b.total)}` : ` · Bill ${formatINR(b.total)}, nothing paid`}
+                        {b.status === "partial" ? ` · Paid ${money(b.paid)} of ${money(b.total)}` : ` · Bill ${money(b.total)}, nothing paid`}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2 text-right">
                       <div>
-                        <p className="font-semibold tabular-nums text-critical">{formatINR(b.balance)}</p>
+                        <p className="font-semibold tabular-nums text-critical">{money(b.balance)}</p>
                         <p className="text-xs text-foreground/55">{b.status === "partial" ? "Part paid" : "Due"}</p>
                       </div>
                       <ArrowRight className="h-4 w-4 text-foreground/35" aria-hidden />
@@ -88,7 +89,7 @@ export default async function DuesPage({ params, searchParams }: PageProps<"/pro
       ) : (
         <Card
           title="Owed to workers"
-          action={<span className="text-sm font-semibold text-critical tabular-nums">{formatINR(ledger.workerDueTotal)}</span>}
+          action={<span className="text-sm font-semibold text-critical tabular-nums">{money(ledger.workerDueTotal)}</span>}
         >
           {owed.length === 0 ? (
             <EmptyState>Nothing owed to workers.</EmptyState>
@@ -105,13 +106,13 @@ export default async function DuesPage({ params, searchParams }: PageProps<"/pro
                         </p>
                         <p className="text-xs text-foreground/60">
                           {w.isTeam
-                            ? `Team amount ${formatINR(w.earned)} · Paid ${formatINR(w.paid)}`
-                            : `${formatNumber(w.days)} day${w.days === 1 ? "" : "s"} × ${formatINR(w.dailyWage)} = ${formatINR(w.earned)} · Paid ${formatINR(w.paid)}`}
+                            ? `Team amount ${money(w.earned)} · Paid ${money(w.paid)}`
+                            : `${formatNumber(w.days)} day${w.days === 1 ? "" : "s"} × ${money(w.dailyWage)} = ${money(w.earned)} · Paid ${money(w.paid)}`}
                         </p>
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <p className="font-semibold tabular-nums text-critical">{formatINR(w.due)}</p>
+                      <p className="font-semibold tabular-nums text-critical">{money(w.due)}</p>
                       <ArrowRight className="h-4 w-4 text-foreground/35" aria-hidden />
                     </div>
                   </Link>

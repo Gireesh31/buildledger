@@ -171,7 +171,7 @@ function Hero() {
           </div>
           <dl className="animate-fade-up mx-auto mt-10 grid max-w-md grid-cols-3 divide-x divide-foreground/10 border-y border-foreground/10 py-4 lg:mx-0" style={stagger(4, 90)}>
             {[
-              ["₹", "Indian digit grouping"],
+              ["₹ $ €", "Your currency"],
               ["sq ft", "Cost per square foot"],
               ["PDF", "Reports to share"],
             ].map(([value, label]) => (

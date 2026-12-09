@@ -1,6 +1,6 @@
 # BuildLedger
 
-A responsive web app for tracking construction project costs: material purchases, labour and attendance, transport and machinery, daily site logs, bills and photos, team members and reports. Amounts are in ₹ INR (Indian digit grouping), areas in sq ft.
+A responsive web app for tracking construction project costs: material purchases, labour and attendance, transport and machinery, daily site logs, bills and photos, team members and reports. Each project keeps its accounts in one currency (₹ INR by default, with Indian digit grouping; 20 to choose from), areas in sq ft.
 
 Built with Next.js 16 (App Router, Cache Components), React 19, TypeScript and Tailwind CSS 4.
 
@@ -28,6 +28,8 @@ SUPABASE_SECRET_KEY=sb_secret_...
 
 Only the Next.js server talks to Supabase (`src/lib/server/supabase.ts`). Row-level security is on with no policies, so the public/publishable key can't read or write anything. Logins still use the app's own password hashing and session cookie.
 
+Database changes are in `scripts/sql/`; run each once in the Supabase SQL editor before deploying the code that needs it (they are safe to re-run). `add-project-currency.sql` adds `projects.currency`.
+
 To copy old local data (`.data/`) into Supabase: `node --env-file=.env.local scripts/migrate-to-supabase.mjs` (safe to re-run; `.data/` is left untouched).
 
 ## Features
@@ -44,6 +46,14 @@ To copy old local data (`.data/`) into Supabase: `node --env-file=.env.local scr
 | Team | `…/team` | Invite people by email as editor or viewer |
 | Reports | `…/reports` | Totals, spend by category and month, a **Today / Weekly / Monthly / Day 1 to today** report for any date (materials, labour, transport, payments, outstanding dues, bills marked due) with **Download PDF** and one-click PDFs for today, this week, this month and day 1 to today, and every list as a PDF table |
 | Settings | `…/settings` | Edit project details; owner can delete the project |
+
+### Currency
+
+- A project's currency is picked when it's created (or in onboarding's Budget & timeline step) and can be changed in **Settings**. Projects made before this setting are in ₹.
+- The list is in `src/lib/currency.ts`: each currency has a fixed symbol and digit grouping (Indian 12,34,567 with L / Cr, or Western 1,234,567 with K / M / B), so the server, browsers and the phone app print amounts identically. Format with `formatMoney(value, project.currency)`; inside a project's pages, client components use `useMoney()` from `CurrencyProvider`.
+- Changing a project's currency relabels its amounts; it doesn't convert them.
+- The dashboard adds up each currency separately ("₹4,50,000 + $2,000").
+- Website PDFs name the currency in money column headings: "(Rs.)" for rupees as before, the ISO code ("(USD)") for others, because the PDF font has no ₹ and few other currency signs. The phone app's PDFs are HTML, so they show the symbol.
 
 ### How the numbers work
 
@@ -67,7 +77,7 @@ Material, labour (worker/team) and transport forms have **Payment mode** (UPI, C
 
 ### PDFs
 
-Reports and list exports are built in the browser with jsPDF (`src/lib/pdf.ts`, `src/lib/period-report.ts`). The PDF font has no ₹ sign, so PDFs show amounts as "Rs.". Dues in a report are worked out as of the period's last day, or today if the period hasn't ended.
+Reports and list exports are built in the browser with jsPDF (`src/lib/pdf.ts`, `src/lib/period-report.ts`). The PDF font has no ₹ sign, so PDFs show amounts as "Rs." (or the currency's code, like "USD", for projects in other currencies). Dues in a report are worked out as of the period's last day, or today if the period hasn't ended.
 
 ## Authentication & onboarding
 

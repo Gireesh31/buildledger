@@ -20,7 +20,8 @@ import {
   type Option,
 } from "@/lib/collections";
 import { catalogs, type Catalog, type CatalogName } from "@/lib/catalogs";
-import { formatINR, todayISO } from "@/lib/format";
+import { todayISO } from "@/lib/format";
+import { useCurrencySymbol, useMoney } from "@/components/projects/CurrencyProvider";
 import { parseMaterialBill, type MaterialValues } from "@/lib/material-parse";
 import { scanBill } from "@/lib/ocr";
 import { tidyNumberText } from "@/lib/spoken-number";
@@ -76,6 +77,7 @@ function initialValues(fields: readonly FieldDef[], record?: LedgerRecord, blank
 }
 
 export function RecordForm({ projectId, collection, record, refOptions, attachmentKind, scan, catalog, multiple, onDone, onCancel, onSaved, cancelLabel = "Cancel" }: RecordFormProps) {
+  const money = useMoney();
   const def = getCollection(collection);
   // Text fields that only appear for "Other" in a dropdown (material name, vehicle name) are typed into that dropdown's own box.
   const otherText = new Map(
@@ -340,7 +342,7 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
                   aria-live="polite"
                 >
                   <span className="text-sm font-medium text-foreground/70">{field.label}</span>
-                  <span className="text-2xl font-semibold tabular-nums">{formatINR(computeField(def, field, item), true)}</span>
+                  <span className="text-2xl font-semibold tabular-nums">{money(computeField(def, field, item), true)}</span>
                 </div>
               ))}
 
@@ -373,7 +375,7 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
                 Grand total · {items.length} {def.label.toLowerCase()}
               </span>
               <span className="text-2xl font-semibold tabular-nums">
-                {formatINR(
+                {money(
                   items.reduce((sum, item) => sum + computeField(def, field, item), 0),
                   true,
                 )}
@@ -406,6 +408,7 @@ function FieldInput({
   onChange: (value: string) => void;
   options?: Option[];
 }) {
+  const { symbol, padClass } = useCurrencySymbol();
   const common = { value, required: field.required, className: inputClass, placeholder: field.placeholder };
   switch (field.kind) {
     case "textarea":
@@ -430,14 +433,14 @@ function FieldInput({
     case "money":
       return (
         <div className="relative">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-foreground/50">₹</span>
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-foreground/50">{symbol}</span>
           <input
             {...common}
             inputMode="decimal"
             autoComplete="off"
             onChange={(e) => onChange(e.target.value)}
             onBlur={(e) => onChange(tidyNumberText(e.target.value))}
-            className={`${inputClass} pl-7`}
+            className={`${inputClass} ${padClass}`}
           />
         </div>
       );
@@ -465,6 +468,8 @@ function FieldInput({
  * the next payment, so every time a part-paid or due entry is edited there's a new box to fill in.
  */
 function PaymentRowsInput({ value, status, onChange }: { value: string; status: string; onChange: (value: string) => void }) {
+  const money = useMoney();
+  const { symbol, padClass } = useCurrencySymbol();
   const settled = status === "paid";
   const rows = readPaymentRows(value);
   const total = paymentsTotal(readPayments(value));
@@ -495,7 +500,7 @@ function PaymentRowsInput({ value, status, onChange }: { value: string; status: 
         return (
           <div key={index} className="grid grid-cols-[1fr_1fr_2rem] items-center gap-x-3">
             <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-foreground/50">₹</span>
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-foreground/50">{symbol}</span>
               <input
                 value={row.amount}
                 inputMode="decimal"
@@ -504,7 +509,7 @@ function PaymentRowsInput({ value, status, onChange }: { value: string; status: 
                 aria-label={`Payment ${index + 1} amount`}
                 onChange={(e) => update(index, { amount: e.target.value })}
                 onBlur={(e) => update(index, { amount: tidyNumberText(e.target.value) })}
-                className={`${inputClass} pl-7`}
+                className={`${inputClass} ${padClass}`}
               />
             </div>
             <input
@@ -531,7 +536,7 @@ function PaymentRowsInput({ value, status, onChange }: { value: string; status: 
       })}
       {rows.filter((r) => r.amount).length > 1 ? (
         <p className="text-foreground/60">
-          Paid so far: <span className="font-semibold text-foreground tabular-nums">{formatINR(total, true)}</span>
+          Paid so far: <span className="font-semibold text-foreground tabular-nums">{money(total, true)}</span>
         </p>
       ) : null}
     </fieldset>
@@ -580,13 +585,14 @@ function OtherNameInput({
 
 /** Part paid: what was paid and the balance still due, worked out as you type. */
 function BalanceDue({ total, paid, wasDue }: { total: number; paid: number; wasDue: boolean }) {
+  const money = useMoney();
   const balance = Math.round((total - paid) * 100) / 100;
   if (balance === 0) {
     // The last payment paid the rest: saving marks the entry Paid and keeps the payments.
     return (
       <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-brand/25 bg-brand-soft px-4 py-3" aria-live="polite">
         <span className="text-sm text-foreground/70">
-          Paid {formatINR(paid, true)} of {formatINR(total, true)}
+          Paid {money(paid, true)} of {money(total, true)}
         </span>
         <span className="text-sm font-semibold text-brand">Fully paid. Saving marks it Paid.</span>
       </div>
@@ -595,22 +601,23 @@ function BalanceDue({ total, paid, wasDue }: { total: number; paid: number; wasD
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3" aria-live="polite">
       <span className="text-sm text-foreground/70">
-        Paid {formatINR(paid, true)} of {formatINR(total, true)}
+        Paid {money(paid, true)} of {money(total, true)}
         {wasDue && paid > 0 && balance > 0 && <span className="block">Saving marks it Part paid.</span>}
       </span>
       {balance > 0 ? (
         <span className="text-right">
           <span className="block text-sm font-semibold text-critical">Balance due</span>
-          <span className="text-2xl font-semibold tabular-nums text-critical">{formatINR(balance, true)}</span>
+          <span className="text-2xl font-semibold tabular-nums text-critical">{money(balance, true)}</span>
         </span>
       ) : (
-        <span className="text-sm font-medium text-critical">That’s {formatINR(-balance, true)} more than the total. Check the amounts.</span>
+        <span className="text-sm font-medium text-critical">That’s {money(-balance, true)} more than the total. Check the amounts.</span>
       )}
     </div>
   );
 }
 
 function ScanStatus({ state }: { state: ScanState }) {
+  const money = useMoney();
   if (state.status === "idle") return null;
   if (state.status === "reading") {
     return (
@@ -628,7 +635,7 @@ function ScanStatus({ state }: { state: ScanState }) {
           {state.missing.length === 0
             ? "Check the values before saving."
             : state.billTotal
-              ? `Bill total ${formatINR(state.billTotal, true)} found. Enter the quantity and the price per unit is worked out from it.`
+              ? `Bill total ${money(state.billTotal, true)} found. Enter the quantity and the price per unit is worked out from it.`
               : `Couldn't read: ${state.missing.join(", ")}. Please fill ${state.missing.length === 1 ? "it" : "them"} in.`}
         </FormMessage>
       ) : (

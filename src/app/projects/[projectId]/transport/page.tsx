@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ExportPdfButton } from "@/components/reports/ExportPdfButtons";
 import { RecordManager } from "@/components/records/RecordManager";
 import { PageHeader, StatTile } from "@/components/ui/primitives";
-import { formatINR, formatNumber } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { addMoney, balanceDue, outstandingBills } from "@/lib/ledger";
 import { canWrite } from "@/lib/server/access";
 import { KeepFresh } from "@/components/layout/KeepFresh";
@@ -20,6 +20,7 @@ export default async function TransportPage({ params }: PageProps<"/projects/[pr
     pageRecords(projectId, ["transport"]),
     pageAttachments(projectId),
   ]);
+  const money = (value: number | undefined) => formatMoney(value, project.currency);
   const total = addMoney(vehicles.map((v) => Number(v.amount) || 0));
   const due = outstandingBills(vehicles);
   const hours = vehicles.reduce((s, v) => s + (v.chargeType === "hourly" && typeof v.hours === "number" ? v.hours : 0), 0);
@@ -37,13 +38,13 @@ export default async function TransportPage({ params }: PageProps<"/projects/[pr
         }
       />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile index={0} icon={Truck} accent="violet" label="Transport cost" value={formatINR(total)} />
+        <StatTile index={0} icon={Truck} accent="violet" label="Transport cost" value={money(total)} />
         <StatTile
           index={1}
           icon={AlertCircle}
           accent="rose"
           label="Outstanding due"
-          value={formatINR(due.amount)}
+          value={money(due.amount)}
           hint={due.count > 0 ? `${due.count} bill${due.count === 1 ? "" : "s"} not fully paid` : "No unpaid bills"}
           tone={due.amount > 0 ? "critical" : undefined}
         />
@@ -60,7 +61,7 @@ export default async function TransportPage({ params }: PageProps<"/projects/[pr
         extraColumns={[
           {
             label: "Balance due",
-            values: Object.fromEntries(vehicles.filter((r) => balanceDue(r) > 0).map((r) => [r.id, { text: formatINR(balanceDue(r)), tone: "critical" as const }])),
+            values: Object.fromEntries(vehicles.filter((r) => balanceDue(r) > 0).map((r) => [r.id, { text: money(balanceDue(r)), tone: "critical" as const }])),
           },
         ]}
         catalog="vehicle"

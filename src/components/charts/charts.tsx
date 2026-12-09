@@ -1,4 +1,4 @@
-import { formatINR, formatINRCompact, formatMonth } from "@/lib/format";
+import { formatMoney, formatMoneyCompact, formatMonth } from "@/lib/format";
 
 /*
  * Single-series charts in plain HTML/CSS. One hue (--series-1), thin bars with a 4px rounded
@@ -17,7 +17,7 @@ export function Tooltip({ title, value }: { title: string; value: string }) {
   );
 }
 
-function TableView({ caption, rows }: { caption: string; rows: [string, number][] }) {
+function TableView({ caption, rows, currency }: { caption: string; rows: [string, number][]; currency?: string }) {
   return (
     <details className="mt-3 text-xs">
       <summary className="no-print cursor-pointer text-foreground/60 hover:text-foreground">Show as table</summary>
@@ -27,7 +27,7 @@ function TableView({ caption, rows }: { caption: string; rows: [string, number][
           {rows.map(([label, value]) => (
             <tr key={label}>
               <td className="py-1">{label}</td>
-              <td className="py-1 text-right tabular-nums">{formatINR(value)}</td>
+              <td className="py-1 text-right tabular-nums">{formatMoney(value, currency)}</td>
             </tr>
           ))}
         </tbody>
@@ -37,7 +37,8 @@ function TableView({ caption, rows }: { caption: string; rows: [string, number][
 }
 
 /** Horizontal bars for comparing amounts across categories; value at each bar's tip. */
-export function BarList({ data, caption }: { data: { label: string; value: number }[]; caption: string }) {
+/** `currency` is the project's (rupees when left out). */
+export function BarList({ data, caption, currency }: { data: { label: string; value: number }[]; caption: string; currency?: string }) {
   const max = Math.max(...data.map((d) => d.value), 1);
   const total = data.reduce((sum, d) => sum + d.value, 0);
   return (
@@ -53,19 +54,19 @@ export function BarList({ data, caption }: { data: { label: string; value: numbe
               <div className="flex items-center gap-2">
                 <div
                   tabIndex={0}
-                  aria-label={`${d.label}: ${formatINR(d.value)}`}
+                  aria-label={`${d.label}: ${formatMoney(d.value, currency)}`}
                   className="group relative h-4 min-w-1 rounded-r outline-none focus-visible:ring-2 focus-visible:ring-foreground/40"
                   style={{ width: `${Math.max(pct, 0.5)}%`, maxWidth: "calc(100% - 4.5rem)", background: "var(--series-1)" }}
                 >
-                  <Tooltip title={d.label} value={`${formatINR(d.value)} · ${total ? Math.round((d.value / total) * 100) : 0}%`} />
+                  <Tooltip title={d.label} value={`${formatMoney(d.value, currency)} · ${total ? Math.round((d.value / total) * 100) : 0}%`} />
                 </div>
-                <span className="shrink-0 text-xs tabular-nums text-foreground/70">{formatINRCompact(d.value)}</span>
+                <span className="shrink-0 text-xs tabular-nums text-foreground/70">{formatMoneyCompact(d.value, currency)}</span>
               </div>
             </li>
           );
         })}
       </ul>
-      <TableView caption={caption} rows={data.map((d) => [d.label, d.value])} />
+      <TableView caption={caption} rows={data.map((d) => [d.label, d.value])} currency={currency} />
     </figure>
   );
 }
@@ -78,7 +79,7 @@ function niceMax(value: number) {
 }
 
 /** Vertical columns over time, with compact y-axis ticks and a tooltip per month. */
-export function MonthlyColumns({ data, caption }: { data: { month: string; amount: number }[]; caption: string }) {
+export function MonthlyColumns({ data, caption, currency }: { data: { month: string; amount: number }[]; caption: string; currency?: string }) {
   const top = niceMax(Math.max(...data.map((d) => d.amount), 0));
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * top);
   const HEIGHT = 180;
@@ -90,7 +91,7 @@ export function MonthlyColumns({ data, caption }: { data: { month: string; amoun
         <div className="relative w-12 shrink-0 text-right text-[10px] text-foreground/50" style={{ height: HEIGHT }} aria-hidden>
           {ticks.map((t) => (
             <span key={t} className="absolute right-0" style={{ bottom: `${(t / top) * 100}%`, transform: "translateY(50%)" }}>
-              {formatINRCompact(t)}
+              {formatMoneyCompact(t, currency)}
             </span>
           ))}
         </div>
@@ -110,11 +111,11 @@ export function MonthlyColumns({ data, caption }: { data: { month: string; amoun
                 <li key={d.month} className="flex h-full flex-1 items-end justify-center">
                   <div
                     tabIndex={0}
-                    aria-label={`${formatMonth(d.month)}: ${formatINR(d.amount)}`}
+                    aria-label={`${formatMonth(d.month)}: ${formatMoney(d.amount, currency)}`}
                     className="group relative w-full max-w-6 rounded-t outline-none focus-visible:ring-2 focus-visible:ring-foreground/40"
                     style={{ height: `${Math.max((d.amount / top) * 100, d.amount > 0 ? 1 : 0)}%`, background: "var(--series-1)" }}
                   >
-                    <Tooltip title={formatMonth(d.month)} value={formatINR(d.amount)} />
+                    <Tooltip title={formatMonth(d.month)} value={formatMoney(d.amount, currency)} />
                   </div>
                 </li>
               ))}
@@ -129,7 +130,7 @@ export function MonthlyColumns({ data, caption }: { data: { month: string; amoun
           </div>
         </div>
       </div>
-      <TableView caption={caption} rows={data.map((d) => [formatMonth(d.month), d.amount])} />
+      <TableView caption={caption} rows={data.map((d) => [formatMonth(d.month), d.amount])} currency={currency} />
     </figure>
   );
 }

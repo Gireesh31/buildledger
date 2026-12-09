@@ -4,9 +4,10 @@ import { Alert, View } from "react-native";
 import { Text } from "./text";
 import type { CatalogName } from "@/lib/catalogs";
 import { choiceLabel, getCollection, isFieldVisible, paymentsText, type CollectionName, type FieldDef } from "@/lib/collections";
-import { formatDate, formatINR, formatNumber } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 import type { LedgerRecord } from "@/lib/types";
 import { api, errorMessage } from "./api";
+import { useMoney } from "./data";
 import { RecordForm } from "./RecordForm";
 import { colors, radius } from "./theme";
 import { Badge, Button, Empty, Input, StatusBadge } from "./ui";
@@ -35,6 +36,7 @@ export function RecordList({
   catalog?: CatalogName;
   onChanged: () => void;
 }) {
+  const money = useMoney();
   const def = getCollection(collection);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -43,10 +45,10 @@ export function RecordList({
   const display = (field: FieldDef, record: LedgerRecord): string => {
     const value = record[field.name];
     if (value === undefined || value === "" || !isFieldVisible(field, record)) return "—";
-    if (field.kind === "money") return formatINR(Number(value), true);
+    if (field.kind === "money") return money(Number(value), true);
     if (field.kind === "number") return formatNumber(Number(value));
     if (field.kind === "date") return formatDate(String(value));
-    if (field.kind === "payments") return paymentsText(value, (n) => formatINR(n), formatDate);
+    if (field.kind === "payments") return paymentsText(value, (n) => money(n), formatDate);
     if (field.kind === "select" || field.kind === "radio") return choiceLabel(def, field, record);
     return String(value);
   };
@@ -178,7 +180,7 @@ export function RecordList({
       {moneyField && visible.length > 0 ? (
         <View style={{ flexDirection: "row", justifyContent: "space-between", backgroundColor: colors.brand, borderRadius: radius.md, padding: 14 }}>
           <Text style={{ color: "#fff", fontWeight: "700" }}>{query ? "Total (filtered)" : "Total"}</Text>
-          <Text style={{ color: "#fff", fontWeight: "700" }}>{formatINR(total, true)}</Text>
+          <Text style={{ color: "#fff", fontWeight: "700" }}>{money(total, true)}</Text>
         </View>
       ) : null}
     </View>

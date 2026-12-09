@@ -2,15 +2,16 @@ import { useNavigation } from "expo-router";
 import { useMemo } from "react";
 import { View } from "react-native";
 import { Text } from "../../../src/text";
-import { formatDate, formatINR, formatNumber } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 import { projectStatuses, projectTypes } from "@/lib/validation";
 import { computeLedger } from "@/lib/ledger";
-import { useProjectData, useProjectId } from "../../../src/data";
+import { useMoney, useProjectData, useProjectId } from "../../../src/data";
 import { colors } from "../../../src/theme";
 import { Card, Empty, Loading, Message, Screen, StatTile, TileGrid } from "../../../src/ui";
 
 /** Project overview: the same totals as the website (shared ledger code). */
 export default function Overview() {
+  const money = useMoney();
   const id = useProjectId();
   // The "Owed to workers" and "Unpaid bills" tiles open the Dues screen on that list.
   const navigation = useNavigation<{ navigate: (screen: string, params?: { show: string }) => void }>();
@@ -30,27 +31,27 @@ export default function Overview() {
         </Text>
       </View>
       <TileGrid>
-        <StatTile label="Total spent" value={formatINR(ledger.totalCost)} />
+        <StatTile label="Total spent" value={money(ledger.totalCost)} />
         <StatTile
           label="Budget left"
-          value={ledger.budget > 0 ? formatINR(ledger.remaining) : "—"}
+          value={ledger.budget > 0 ? money(ledger.remaining) : "—"}
           hint={ledger.budgetUsedPct !== null ? `${Math.round(ledger.budgetUsedPct)}% used` : "No budget set"}
           critical={ledger.budget > 0 && ledger.remaining < 0}
         />
-        <StatTile label="Materials" value={formatINR(ledger.materialTotal)} />
-        <StatTile label="Labour" value={formatINR(ledger.labourCost)} />
-        <StatTile label="Transport" value={formatINR(ledger.transportTotal)} />
-        <StatTile label="Paid out" value={formatINR(ledger.paidTotal)} />
-        <StatTile label="Cost per sq ft" value={ledger.costPerSqft !== null ? formatINR(ledger.costPerSqft) : "—"} />
+        <StatTile label="Materials" value={money(ledger.materialTotal)} />
+        <StatTile label="Labour" value={money(ledger.labourCost)} />
+        <StatTile label="Transport" value={money(ledger.transportTotal)} />
+        <StatTile label="Paid out" value={money(ledger.paidTotal)} />
+        <StatTile label="Cost per sq ft" value={ledger.costPerSqft !== null ? money(ledger.costPerSqft) : "—"} />
         <StatTile
           label="Owed to workers"
-          value={formatINR(ledger.workerDueTotal)}
+          value={money(ledger.workerDueTotal)}
           critical={ledger.workerDueTotal > 0}
           onPress={() => navigation.navigate("dues", { show: "workers" })}
         />
         <StatTile
           label="Unpaid bills"
-          value={formatINR(ledger.billsDue)}
+          value={money(ledger.billsDue)}
           hint={`${ledger.billsDueCount} bill${ledger.billsDueCount === 1 ? "" : "s"}`}
           critical={ledger.billsDue > 0}
           onPress={() => navigation.navigate("dues", { show: "bills" })}
@@ -62,7 +63,7 @@ export default function Overview() {
           ["Status", projectStatuses.find((s) => s.value === project.status)?.label ?? project.status],
           ["Type", projectTypes.find((t) => t.value === project.projectType)?.label ?? "—"],
           ["Location", project.location || "—"],
-          ["Budget", project.budget ? formatINR(project.budget) : "—"],
+          ["Budget", project.budget ? money(project.budget) : "—"],
           ["Built-up area", project.areaSqft ? `${formatNumber(project.areaSqft)} sq ft` : "—"],
           ["Start date", project.startDate ? formatDate(project.startDate) : "—"],
           ["Expected finish", project.endDate ? formatDate(project.endDate) : "—"],
@@ -84,7 +85,7 @@ export default function Overview() {
             <View key={c.key} style={{ gap: 4 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                 <Text style={{ color: colors.text }}>{c.label}</Text>
-                <Text style={{ fontWeight: "700", color: colors.text }}>{formatINR(c.amount)}</Text>
+                <Text style={{ fontWeight: "700", color: colors.text }}>{money(c.amount)}</Text>
               </View>
               <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.border }}>
                 <View style={{ width: `${(c.amount / largest) * 100}%`, height: 6, borderRadius: 3, backgroundColor: colors.brand }} />

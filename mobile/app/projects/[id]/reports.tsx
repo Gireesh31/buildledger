@@ -3,11 +3,11 @@ import { useMemo, useState } from "react";
 import type { CollectionName } from "@/lib/collections";
 import { Alert, ScrollView, View } from "react-native";
 import { Text } from "../../../src/text";
-import { formatDate, formatINR, formatNumber, todayISO } from "@/lib/format";
+import { formatDate, formatNumber, todayISO } from "@/lib/format";
 import { buildPeriodReport, type PeriodMode } from "@/lib/period-report";
 import { buildReportData } from "@/lib/report-data";
 import { errorMessage } from "../../../src/api";
-import { useProjectData, useProjectId } from "../../../src/data";
+import { useMoney, useProjectData, useProjectId } from "../../../src/data";
 import { DateInput } from "../../../src/inputs";
 import { shareCollectionPdf, sharePeriodReportPdf } from "../../../src/reportPdf";
 import { colors } from "../../../src/theme";
@@ -36,6 +36,7 @@ function periodLabel(mode: PeriodMode, from: string, to: string) {
 
 /** The website's period report (shared code), with a PDF to share from the phone. */
 export default function Reports() {
+  const money = useMoney();
   const id = useProjectId();
   const { data: saved, error, refreshing, onRefresh } = useProjectData(id);
   const loaded = useMemo(() => saved && { project: saved.project, data: buildReportData(saved.project, saved.records) }, [saved]);
@@ -90,15 +91,15 @@ export default function Reports() {
 
       <Text style={{ fontSize: 17, fontWeight: "700", color: colors.text }}>{label}</Text>
       <TileGrid>
-        <StatTile label="Materials" value={formatINR(t.materials)} />
-        <StatTile label="Labour" value={formatINR(t.labour)} />
-        <StatTile label="Transport" value={formatINR(t.transport)} />
-        <StatTile label="Total spent" value={formatINR(t.spent)} />
-        <StatTile label="Paid out" value={formatINR(t.paid)} />
-        <StatTile label="Owed to workers" value={formatINR(t.due)} hint={`as of ${formatDate(report.duesAsOf)}`} critical={t.due > 0} />
-        <StatTile label="Unpaid bills" value={formatINR(t.billsDue)} hint={mode === "total" ? undefined : "On bills from this period"} critical={t.billsDue > 0} />
+        <StatTile label="Materials" value={money(t.materials)} />
+        <StatTile label="Labour" value={money(t.labour)} />
+        <StatTile label="Transport" value={money(t.transport)} />
+        <StatTile label="Total spent" value={money(t.spent)} />
+        <StatTile label="Paid out" value={money(t.paid)} />
+        <StatTile label="Owed to workers" value={money(t.due)} hint={`as of ${formatDate(report.duesAsOf)}`} critical={t.due > 0} />
+        <StatTile label="Unpaid bills" value={money(t.billsDue)} hint={mode === "total" ? undefined : "On bills from this period"} critical={t.billsDue > 0} />
       </TileGrid>
-      <Button label="Share PDF report" icon={<FileDown size={17} color="#fff" />} busy={sharing === "report"} onPress={() => share("report", () => sharePeriodReportPdf(report, loaded.project.name, label))} />
+      <Button label="Share PDF report" icon={<FileDown size={17} color="#fff" />} busy={sharing === "report"} onPress={() => share("report", () => sharePeriodReportPdf(report, loaded.project.name, label, loaded.project.currency))} />
       <Card title="Share lists as PDF">
         <Text style={{ fontSize: 12, color: colors.muted, marginTop: -6 }}>Only entries from {label}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -110,7 +111,7 @@ export default function Reports() {
                 label={name}
                 icon={<FileDown size={14} color={colors.text} />}
                 busy={sharing === collection}
-                onPress={() => share(collection, () => shareCollectionPdf(id, loaded.project.name, collection, name, { from, to, label }))}
+                onPress={() => share(collection, () => shareCollectionPdf(id, loaded.project.name, collection, name, { from, to, label }, loaded.project.currency))}
               />
             </View>
           ))}
@@ -120,7 +121,7 @@ export default function Reports() {
       <Card title={`Material purchases (${report.materials.length})`}>
         {report.materials.length === 0 ? <Empty text="No material purchases in this period." /> : null}
         {report.materials.map((m, i) => (
-          <Line key={i} title={`${m.material} · ${formatNumber(m.quantity)} ${m.unit}`} sub={`${formatDate(m.date)} · ${formatINR(m.unitPrice, true)} each${m.paymentMode ? ` · ${m.paymentMode}` : ""}`} amount={m.amount} status={m.status} balance={m.balance} />
+          <Line key={i} title={`${m.material} · ${formatNumber(m.quantity)} ${m.unit}`} sub={`${formatDate(m.date)} · ${money(m.unitPrice, true)} each${m.paymentMode ? ` · ${m.paymentMode}` : ""}`} amount={m.amount} status={m.status} balance={m.balance} />
         ))}
       </Card>
       <Card title={`Workers & teams (${report.workers.length})`}>
@@ -129,9 +130,9 @@ export default function Reports() {
           <Line
             key={w.id}
             title={`${w.name} · ${w.isTeam ? "Team" : "Worker"}`}
-            sub={`${formatDate(w.date)} · ${w.trade} · ${w.isTeam ? `team ${formatINR(w.amount)}` : `${formatINR(w.dailyWage)}/day`} · paid ${formatINR(w.amountPaid)}`}
+            sub={`${formatDate(w.date)} · ${w.trade} · ${w.isTeam ? `team ${money(w.amount)}` : `${money(w.dailyWage)}/day`} · paid ${money(w.amountPaid)}`}
             status={w.status}
-            dueText={w.due > 0 ? `Due ${formatINR(w.due)}` : w.due < 0 ? `${formatINR(-w.due)} advance` : "Paid"}
+            dueText={w.due > 0 ? `Due ${money(w.due)}` : w.due < 0 ? `${money(-w.due)} advance` : "Paid"}
             critical={w.due > 0}
           />
         ))}
@@ -142,7 +143,7 @@ export default function Reports() {
           <Line
             key={i}
             title={`${v.vehicle}${v.transportName ? ` · ${v.transportName}` : ""}`}
-            sub={`${formatDate(v.date)} · ${v.hours !== null ? `${formatNumber(v.hours)} hrs × ${formatINR(v.ratePerHour ?? 0)}` : "Full amount"}`}
+            sub={`${formatDate(v.date)} · ${v.hours !== null ? `${formatNumber(v.hours)} hrs × ${money(v.ratePerHour ?? 0)}` : "Full amount"}`}
             amount={v.amount}
             status={v.status}
             balance={v.balance}
@@ -158,7 +159,7 @@ export default function Reports() {
       <Card title={`Owed to workers as of ${formatDate(report.duesAsOf)}`}>
         {report.dues.length === 0 ? <Empty text="Nothing owed. All workers and teams are settled." /> : null}
         {report.dues.map((d, i) => (
-          <Line key={i} title={`${d.name} · ${d.kind}`} sub={`Earned ${formatINR(d.earned)} · paid ${formatINR(d.paid)}`} dueText={formatINR(d.due)} critical />
+          <Line key={i} title={`${d.name} · ${d.kind}`} sub={`Earned ${money(d.earned)} · paid ${money(d.paid)}`} dueText={money(d.due)} critical />
         ))}
       </Card>
     </Screen>
@@ -166,6 +167,7 @@ export default function Reports() {
 }
 
 function Line({ title, sub, amount, status, balance, dueText, critical }: { title: string; sub: string; amount?: number; status?: string; balance?: number; dueText?: string; critical?: boolean }) {
+  const money = useMoney();
   return (
     <View style={{ flexDirection: "row", gap: 10, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8 }}>
       <View style={{ flex: 1, gap: 3 }}>
@@ -174,8 +176,8 @@ function Line({ title, sub, amount, status, balance, dueText, critical }: { titl
         {status ? <StatusBadge status={status} /> : null}
       </View>
       <View style={{ alignItems: "flex-end" }}>
-        {amount !== undefined ? <Text style={{ fontWeight: "700", color: colors.text }}>{formatINR(amount, true)}</Text> : null}
-        {balance ? <Text style={{ fontSize: 12, fontWeight: "600", color: colors.critical }}>Due {formatINR(balance, true)}</Text> : null}
+        {amount !== undefined ? <Text style={{ fontWeight: "700", color: colors.text }}>{money(amount, true)}</Text> : null}
+        {balance ? <Text style={{ fontSize: 12, fontWeight: "600", color: colors.critical }}>Due {money(balance, true)}</Text> : null}
         {dueText ? <Text style={{ fontWeight: "700", color: critical ? colors.critical : colors.text }}>{dueText}</Text> : null}
       </View>
     </View>

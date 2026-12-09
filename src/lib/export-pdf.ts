@@ -1,6 +1,6 @@
 /**
  * Downloads one project list (materials, attendance, transport, …) as a PDF table, in the browser:
- * ids resolved to names, choices to their labels, amounts in rupees, with totals where they make sense.
+ * ids resolved to names, choices to their labels, amounts in the project's currency, with totals where they make sense.
  */
 import { choiceLabel, getCollection, isFieldVisible, paymentsText, type CollectionName, type FieldDef } from "@/lib/collections";
 import { formatDate } from "@/lib/format";
@@ -20,8 +20,10 @@ export async function downloadCollectionPdf(
   collection: CollectionName,
   title: string,
   period?: { from: string; to: string; label: string },
+  currency?: string,
 ) {
-  const [{ downloadTablePdf, money }, all] = await Promise.all([import("@/lib/pdf"), fetchRecords(projectId, collection)]);
+  const [{ downloadTablePdf, pdfMoney }, all] = await Promise.all([import("@/lib/pdf"), fetchRecords(projectId, collection)]);
+  const { money, unit } = pdfMoney(currency);
   const def = getCollection(collection);
   const dateOf = (r: LedgerRecord) => String(r[def.dateField ?? ""] ?? r.createdAt.slice(0, 10));
   const records = period ? all.filter((r) => dateOf(r) >= period.from && dateOf(r) <= period.to) : all;
@@ -50,8 +52,8 @@ export async function downloadCollectionPdf(
   const fields = def.fields.filter((f) => !f.describes);
   // Bills that can be part paid also get the balance still owed.
   const hasBalance = def.fields.some((f) => f.name === "paidAmount");
-  // Money columns carry "(Rs.)" in the heading, so the cells line up as plain amounts.
-  const head = [...fields.map((f) => (f.kind === "money" ? `${f.label} (Rs.)` : f.label)), ...(hasBalance ? ["Balance due (Rs.)"] : [])];
+  // Money columns carry the currency in the heading ("(Rs.)", "(USD)"), so the cells line up as plain amounts.
+  const head = [...fields.map((f) => (f.kind === "money" ? `${f.label} (${unit})` : f.label)), ...(hasBalance ? [`Balance due (${unit})`] : [])];
   const sorted = def.dateField ? [...records].sort((a, b) => String(a[def.dateField!]).localeCompare(String(b[def.dateField!]))) : records;
   const rows = sorted.map((r) => {
     const balance = balanceDue(r);

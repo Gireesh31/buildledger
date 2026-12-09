@@ -1,9 +1,10 @@
-import { AlertCircle, Hash, IndianRupee, Package } from "lucide-react";
+import { AlertCircle, Hash, Package } from "lucide-react";
 import type { Metadata } from "next";
 import { ExportPdfButton } from "@/components/reports/ExportPdfButtons";
 import { RecordManager } from "@/components/records/RecordManager";
 import { PageHeader, StatTile } from "@/components/ui/primitives";
-import { formatINR } from "@/lib/format";
+import { moneyIcon } from "@/components/ui/money-icon";
+import { formatMoney } from "@/lib/format";
 import { addMoney, balanceDue, outstandingBills } from "@/lib/ledger";
 import { canWrite } from "@/lib/server/access";
 import { KeepFresh } from "@/components/layout/KeepFresh";
@@ -20,6 +21,7 @@ export default async function MaterialsPage({ params }: PageProps<"/projects/[pr
     pageRecords(projectId, ["materials"]),
     pageAttachments(projectId),
   ]);
+  const money = (value: number | undefined) => formatMoney(value, project.currency);
   const spent = addMoney(materials.map((m) => Number(m.amount) || 0));
   const due = outstandingBills(materials);
 
@@ -36,13 +38,13 @@ export default async function MaterialsPage({ params }: PageProps<"/projects/[pr
         }
       />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatTile index={0} icon={IndianRupee} accent="amber" label="Material spend" value={formatINR(spent)} />
+        <StatTile index={0} icon={moneyIcon(project.currency)} accent="amber" label="Material spend" value={money(spent)} />
         <StatTile
           index={1}
           icon={AlertCircle}
           accent="rose"
           label="Outstanding due"
-          value={formatINR(due.amount)}
+          value={money(due.amount)}
           hint={due.count > 0 ? `${due.count} bill${due.count === 1 ? "" : "s"} not fully paid` : "No unpaid bills"}
           tone={due.amount > 0 ? "critical" : undefined}
         />
@@ -58,7 +60,7 @@ export default async function MaterialsPage({ params }: PageProps<"/projects/[pr
         extraColumns={[
           {
             label: "Balance due",
-            values: Object.fromEntries(materials.filter((r) => balanceDue(r) > 0).map((r) => [r.id, { text: formatINR(balanceDue(r)), tone: "critical" as const }])),
+            values: Object.fromEntries(materials.filter((r) => balanceDue(r) > 0).map((r) => [r.id, { text: money(balanceDue(r)), tone: "critical" as const }])),
           },
         ]}
         attachments={attachments.filter((a) => a.collection === "materials")}

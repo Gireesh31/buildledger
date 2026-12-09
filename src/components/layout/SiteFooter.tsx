@@ -1,4 +1,5 @@
-import { ArrowRight, Camera, IndianRupee, Smartphone } from "lucide-react";
+import { ArrowRight, Banknote, Camera, Smartphone } from "lucide-react";
+import { currencies } from "@/lib/currency";
 import Link from "next/link";
 import { ConstructionScene } from "./ConstructionScene";
 import { CurrentYear } from "./CurrentYear";
@@ -26,7 +27,7 @@ const columns = [
 ];
 
 const highlights = [
-  { icon: IndianRupee, text: "Amounts in ₹ with Indian grouping" },
+  { icon: Banknote, text: `₹, $, € and ${currencies.length - 3} more currencies, one per project` },
   { icon: Camera, text: "Scan bills to fill forms" },
   { icon: Smartphone, text: "Works on your phone" },
 ];

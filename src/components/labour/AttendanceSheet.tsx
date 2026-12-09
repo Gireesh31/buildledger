@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { FormMessage, sendJson } from "@/components/auth/form";
 import { buttonClass, EmptyState, inputClass } from "@/components/ui/primitives";
-import { formatINR, todayISO } from "@/lib/format";
+import { useMoney } from "@/components/projects/CurrencyProvider";
+import { todayISO } from "@/lib/format";
 
 type Status = "present" | "half" | "absent";
 
@@ -29,6 +30,7 @@ interface AttendanceSheetProps {
 }
 
 export function AttendanceSheet({ projectId, workers, attendance, canEdit }: AttendanceSheetProps) {
+  const money = useMoney();
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [date, setDate] = useState(todayISO);
@@ -72,7 +74,7 @@ export function AttendanceSheet({ projectId, workers, attendance, canEdit }: Att
           <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} className={`${inputClass} w-44`} />
         </label>
         <p className="text-sm text-foreground/70">
-          {present} on site · Day’s wages <span className="font-semibold text-foreground">{formatINR(dayCost)}</span>
+          {present} on site · Day’s wages <span className="font-semibold text-foreground">{money(dayCost)}</span>
         </p>
       </div>
       {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
@@ -83,7 +85,7 @@ export function AttendanceSheet({ projectId, workers, attendance, canEdit }: Att
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{worker.name}</p>
               <p className="text-xs text-foreground/60">
-                {worker.trade} · {formatINR(worker.dailyWage)}/day
+                {worker.trade} · {money(worker.dailyWage)}/day
               </p>
             </div>
             <div role="radiogroup" aria-label={`Attendance for ${worker.name}`} className="flex gap-1">

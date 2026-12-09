@@ -1,5 +1,6 @@
 import { computeField, getCollection, hasPayment, isFieldInForm, isFieldRequired, isTeam, paymentsTotal, type CollectionName, type FieldDef, type Payment } from "@/lib/collections";
-import { formatINR } from "@/lib/format";
+import { isCurrencyCode } from "@/lib/currency";
+import { formatMoney } from "@/lib/format";
 import type { InviteRole, Project, ProjectStatus, ProjectType } from "@/lib/types";
 import { readNumber } from "@/lib/spoken-number";
 
@@ -98,6 +99,10 @@ export function parseProjectFields(
     if (!status) return { ok: false, error: "Invalid status." };
     fields.status = status.value;
   }
+  if (has("currency")) {
+    if (!isCurrencyCode(body.currency)) return { ok: false, error: "Choose a currency from the list." };
+    fields.currency = body.currency;
+  }
   for (const key of ["budget", "areaSqft"] as const) {
     if (!has(key)) continue;
     if (isEmpty(key)) {
@@ -134,6 +139,7 @@ export async function parseRecord(
   collection: CollectionName,
   body: unknown,
   refExists: (collection: CollectionName, id: string) => Promise<boolean>,
+  currency?: string,
 ): Promise<{ ok: true; values: RecordValues } | { ok: false; error: string }> {
   if (typeof body !== "object" || body === null) return { ok: false, error: "Invalid JSON body." };
   const input = { ...(body as Record<string, unknown>) };
@@ -179,7 +185,7 @@ export async function parseRecord(
   // "Paid" with a smaller amount typed in would show as Paid in one place and as money owed in another.
   if (collection === "workers" && isTeam(values) && values.paymentStatus === "paid") {
     const [paid, total] = [Number(values.amountPaid) || 0, Number(values.amount) || 0];
-    if (paid > 0 && paid < total) return { ok: false, error: `Only ${formatINR(paid)} of ${formatINR(total)} is paid. Choose “Part paid”, or enter the full amount.` };
+    if (paid > 0 && paid < total) return { ok: false, error: `Only ${formatMoney(paid, currency)} of ${formatMoney(total, currency)} is paid. Choose “Part paid”, or enter the full amount.` };
   }
 
   // Part paid: something was paid. When the payments reach the total (the last one paid the rest), the entry
@@ -193,7 +199,7 @@ export async function parseRecord(
       const total = Math.round(values.amount * 100) / 100;
       const paidRounded = Math.round(paid * 100) / 100;
       if (paidRounded > total) {
-        return { ok: false, error: `The payments add up to ${formatINR(paidRounded)}, more than the total of ${formatINR(total)}.` };
+        return { ok: false, error: `The payments add up to ${formatMoney(paidRounded, currency)}, more than the total of ${formatMoney(total, currency)}.` };
       }
       if (paidRounded === total) {
         values.paymentStatus = "paid";

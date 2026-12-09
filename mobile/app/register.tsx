@@ -32,7 +32,7 @@ export default function RegisterScreen() {
   return (
     <Screen>
       <Card>
-        <Text style={{ color: colors.muted }}>Track every rupee on your construction sites.</Text>
+        <Text style={{ color: colors.muted }}>Track every expense on your construction sites.</Text>
         {error ? <Message text={error} /> : null}
         <Field label="Name" required>
           <Input value={name} onChangeText={setName} autoComplete="name" />

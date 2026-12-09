@@ -2,7 +2,6 @@ import {
   ArrowRight,
   Building2,
   FolderKanban,
-  IndianRupee,
   PiggyBank,
   Plus,
   ReceiptText,
@@ -18,8 +17,9 @@ import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { KeepFresh } from "@/components/layout/KeepFresh";
 import { BudgetMeter, buttonClass, EmptyState, IconChip, stagger, StatTile, type Accent } from "@/components/ui/primitives";
-import { formatINR, formatINRCompact } from "@/lib/format";
-import { addLedgers, computeLedger } from "@/lib/ledger";
+import { moneyIcon } from "@/components/ui/money-icon";
+import { formatMoney, formatMoneyCompact } from "@/lib/format";
+import { computeLedger, totalsByCurrency } from "@/lib/ledger";
 import { applyAppConfig } from "@/lib/app-config";
 import { pageHome } from "@/lib/server/page-cache";
 import { projectStatuses } from "@/lib/validation";
@@ -75,7 +75,8 @@ function Dashboard({ home }: { home: NonNullable<Awaited<ReturnType<typeof pageH
   // The admin's form choices, so category names in the totals match.
   applyAppConfig(home.config);
   const rows = home.projects.map(({ project, role, records }) => ({ project, role, ledger: computeLedger({ project, ...records }) }));
-  const totals = addLedgers(rows.map((r) => r.ledger));
+  // Projects in different currencies are totalled per currency ("₹4,50,000 + $2,000").
+  const totals = totalsByCurrency(rows);
   const active = rows.filter((r) => r.project.status === "active").length;
 
   return (
@@ -98,26 +99,26 @@ function Dashboard({ home }: { home: NonNullable<Awaited<ReturnType<typeof pageH
 
       <div className="mb-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatTile index={0} icon={FolderKanban} accent="orange" label="Projects" value={String(rows.length)} hint={`${active} in progress`} />
-        <StatTile index={1} icon={PiggyBank} accent="green" label="Total budget" value={formatINR(totals.budget)} />
-        <StatTile index={2} icon={IndianRupee} accent="orange" label="Total spent" value={formatINR(totals.spent)} hint="Materials + labour + transport" />
-        <StatTile index={3} icon={Wallet} accent="blue" label="Paid out" value={formatINR(totals.paid)} hint="Bills, workers and teams paid so far" />
+        <StatTile index={1} icon={PiggyBank} accent="green" label="Total budget" value={totals.format((t) => t.budget)} />
+        <StatTile index={2} icon={moneyIcon(totals.only)} accent="orange" label="Total spent" value={totals.format((t) => t.spent)} hint="Materials + labour + transport" />
+        <StatTile index={3} icon={Wallet} accent="blue" label="Paid out" value={totals.format((t) => t.paid)} hint="Bills, workers and teams paid so far" />
         <StatTile
           index={4}
           icon={Users}
           accent="rose"
           label="Owed to workers"
-          value={formatINR(totals.workersDue)}
+          value={totals.format((t) => t.workersDue)}
           hint="Wages and team amounts not yet paid"
-          tone={totals.workersDue > 0 ? "critical" : undefined}
+          tone={totals.any((t) => t.workersDue) ? "critical" : undefined}
         />
         <StatTile
           index={5}
           icon={ReceiptText}
           accent="rose"
           label="Unpaid bills"
-          value={formatINR(totals.billsDue)}
+          value={totals.format((t) => t.billsDue)}
           hint={totals.billsDueCount > 0 ? `${totals.billsDueCount} bill${totals.billsDueCount === 1 ? "" : "s"} not fully paid` : "No unpaid bills"}
-          tone={totals.billsDue > 0 ? "critical" : undefined}
+          tone={totals.any((t) => t.billsDue) ? "critical" : undefined}
         />
       </div>
 
@@ -152,8 +153,8 @@ function Dashboard({ home }: { home: NonNullable<Awaited<ReturnType<typeof pageH
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between text-sm">
-                  <span className="text-lg font-semibold">{formatINR(ledger.totalCost)}</span>
-                  <span className="text-xs text-foreground/60">{ledger.budget > 0 ? `of ${formatINRCompact(ledger.budget)}` : "spent"}</span>
+                  <span className="text-lg font-semibold">{formatMoney(ledger.totalCost, project.currency)}</span>
+                  <span className="text-xs text-foreground/60">{ledger.budget > 0 ? `of ${formatMoneyCompact(ledger.budget, project.currency)}` : "spent"}</span>
                 </div>
                 <BudgetMeter used={ledger.totalCost} budget={ledger.budget} />
                 <div className="mt-auto flex items-center justify-between text-xs text-foreground/50">

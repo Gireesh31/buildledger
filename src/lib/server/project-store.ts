@@ -1,3 +1,4 @@
+import { isCurrencyCode } from "@/lib/currency";
 import type { Project } from "@/lib/types";
 import type { ProjectFields } from "@/lib/validation";
 import { db, iso, isUuid, must } from "./supabase";
@@ -9,6 +10,8 @@ interface ProjectRow {
   location: string | null;
   project_type: Project["projectType"] | null;
   status: Project["status"];
+  /** Added by scripts/sql/add-project-currency.sql; absent on databases that haven't run it yet. */
+  currency?: string | null;
   budget: number | string | null;
   area_sqft: number | string | null;
   start_date: string | null;
@@ -26,6 +29,7 @@ function fromRow(row: ProjectRow): Project {
     ...(row.location && { location: row.location }),
     ...(row.project_type && { projectType: row.project_type }),
     status: row.status,
+    ...(isCurrencyCode(row.currency) && { currency: row.currency }),
     ...(row.budget != null && { budget: Number(row.budget) }),
     ...(row.area_sqft != null && { areaSqft: Number(row.area_sqft) }),
     ...(row.start_date && { startDate: row.start_date }),
@@ -44,6 +48,7 @@ function toColumns(fields: ProjectFields) {
     location: "location",
     project_type: "projectType",
     status: "status",
+    currency: "currency",
     budget: "budget",
     area_sqft: "areaSqft",
     start_date: "startDate",

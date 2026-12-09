@@ -18,10 +18,11 @@ import {
   type FieldDef,
   type Option,
 } from "@/lib/collections";
-import { formatINR, todayISO } from "@/lib/format";
+import { todayISO } from "@/lib/format";
 import type { LedgerRecord } from "@/lib/types";
 import { api, errorMessage } from "./api";
 import { CatalogPicker } from "./CatalogPicker";
+import { useCurrencySymbol, useMoney } from "./data";
 import { ChoiceInput, DateInput, SelectInput } from "./inputs";
 import { colors, radius } from "./theme";
 import { Button, Card, Field, Input, Message } from "./ui";
@@ -69,6 +70,7 @@ export function RecordForm({
   onDone: (count: number) => void;
   onCancel?: () => void;
 }) {
+  const money = useMoney();
   const def = getCollection(collection);
   const picker: Catalog | undefined = catalog ? catalogs[catalog] : undefined;
   const blank = picker ? [picker.choiceField, ...(picker.unitField ? [picker.unitField] : [])] : [];
@@ -209,7 +211,7 @@ export function RecordForm({
             .map((field) => (
               <View key={field.name} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", backgroundColor: colors.background, borderRadius: radius.md, padding: 12 }}>
                 <Text style={{ color: colors.muted, fontWeight: "600" }}>{field.label}</Text>
-                <Text style={{ fontSize: 22, fontWeight: "700", color: colors.text }}>{formatINR(computeField(def, field, item), true)}</Text>
+                <Text style={{ fontSize: 22, fontWeight: "700", color: colors.text }}>{money(computeField(def, field, item), true)}</Text>
               </View>
             ))}
 
@@ -225,14 +227,14 @@ export function RecordForm({
                 return (
                   <View style={{ backgroundColor: full ? colors.brandSoft : colors.criticalSoft, borderRadius: radius.md, padding: 12 }}>
                     <Text style={{ color: colors.muted, fontSize: 13 }}>
-                      Paid {formatINR(paid, true)} of {formatINR(total, true)}
+                      Paid {money(paid, true)} of {money(total, true)}
                     </Text>
                     <Text style={{ color: full ? colors.brand : colors.critical, fontSize: full ? 16 : 20, fontWeight: "700" }}>
                       {full
                         ? "Fully paid. Saving marks it Paid."
                         : balance > 0
-                          ? `Balance due ${formatINR(balance, true)}`
-                          : `That's ${formatINR(-balance, true)} more than the total`}
+                          ? `Balance due ${money(balance, true)}`
+                          : `That's ${money(-balance, true)} more than the total`}
                     </Text>
                     {item.paymentStatus === "due" && paid > 0 && balance > 0 ? <Text style={{ color: colors.muted, fontSize: 13 }}>Saving marks it Part paid.</Text> : null}
                   </View>
@@ -255,7 +257,7 @@ export function RecordForm({
       {items.length > 1 && def.fields.some((f) => f.computed) ? (
         <View style={{ flexDirection: "row", justifyContent: "space-between", backgroundColor: colors.text, borderRadius: radius.md, padding: 14 }}>
           <Text style={{ color: "#fff", fontWeight: "600" }}>Grand total · {items.length}</Text>
-          <Text style={{ color: "#fff", fontWeight: "700" }}>{formatINR(items.reduce((s, item) => s + totalOf(item), 0), true)}</Text>
+          <Text style={{ color: "#fff", fontWeight: "700" }}>{money(items.reduce((s, item) => s + totalOf(item), 0), true)}</Text>
         </View>
       ) : null}
 
@@ -281,6 +283,7 @@ export function RecordForm({
 }
 
 function FieldInput({ field, value, onChange, options }: { field: FieldDef; value: string; onChange: (v: string) => void; options?: Option[] }) {
+  const symbol = useCurrencySymbol();
   switch (field.kind) {
     case "date":
       return <DateInput value={value} onChange={onChange} />;
@@ -291,7 +294,7 @@ function FieldInput({ field, value, onChange, options }: { field: FieldDef; valu
     case "ref":
       return <SelectInput title={field.label} value={value} options={(field.kind === "ref" ? options : field.options) ?? []} onChange={onChange} />;
     case "money":
-      return <Input prefix="₹" value={value} onChangeText={onChange} numeric placeholder="0" />;
+      return <Input prefix={symbol} value={value} onChangeText={onChange} numeric placeholder="0" />;
     case "number":
       return <Input value={value} onChangeText={onChange} numeric placeholder="0" />;
     case "phone":
@@ -315,6 +318,8 @@ function paymentInOrder(fields: FieldDef[]): FieldDef[] {
  * the next payment, so every time a part-paid or due entry is edited there's a new box to fill in.
  */
 function PaymentRowsInput({ value, status, onChange }: { value: string; status: string; onChange: (value: string) => void }) {
+  const money = useMoney();
+  const symbol = useCurrencySymbol();
   const settled = status === "paid";
   const rows = readPaymentRows(value);
   const total = paymentsTotal(readPayments(value));
@@ -342,7 +347,7 @@ function PaymentRowsInput({ value, status, onChange }: { value: string; status: 
         return (
           <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <View style={{ flex: 1 }}>
-              <Input prefix="₹" value={row.amount} onChangeText={(v) => update(i, { amount: v })} numeric placeholder={isNew && i > 0 ? "Next" : "0"} />
+              <Input prefix={symbol} value={row.amount} onChangeText={(v) => update(i, { amount: v })} numeric placeholder={isNew && i > 0 ? "Next" : "0"} />
             </View>
             <View style={{ flex: 1 }}>
               <DateInput value={row.date} onChange={(v) => update(i, { date: v })} />
@@ -359,7 +364,7 @@ function PaymentRowsInput({ value, status, onChange }: { value: string; status: 
       })}
       {rows.filter((r) => r.amount).length > 1 ? (
         <Text style={{ color: colors.muted, fontSize: 14 }}>
-          Paid so far: <Text style={{ color: colors.text, fontWeight: "700" }}>{formatINR(total, true)}</Text>
+          Paid so far: <Text style={{ color: colors.text, fontWeight: "700" }}>{money(total, true)}</Text>
         </Text>
       ) : null}
     </View>

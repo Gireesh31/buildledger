@@ -20,7 +20,7 @@ export async function PUT(request: Request, { params }: Context) {
   if (off) return off;
 
   const body = await request.json().catch(() => null);
-  const parsed = await parseRecord(collection, body, (ref, id) => recordExists(ref, projectId, id));
+  const parsed = await parseRecord(collection, body, (ref, id) => recordExists(ref, projectId, id), result.access.project.currency);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   const record = await replaceRecord(collection, projectId, recordId, parsed.values);

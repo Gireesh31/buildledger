@@ -13,6 +13,7 @@
     "**/*.tsx",
     "../src/lib/app-config.ts",
     "../src/lib/collections.ts",
+    "../src/lib/currency.ts",
     "../src/lib/catalogs.ts",
     "../src/lib/form-editor.ts",
     "../src/lib/format.ts",
