@@ -46,7 +46,7 @@ export function RecordList({
     if (field.kind === "money") return formatINR(Number(value), true);
     if (field.kind === "number") return formatNumber(Number(value));
     if (field.kind === "date") return formatDate(String(value));
-    if (field.kind === "payments") return paymentsText(value, (n) => formatINR(n), formatDate);
+    if (field.kind === "payments") return paymentsText(value, (n) => formatINR(n), formatDate, record.paymentMode);
     if (field.kind === "select" || field.kind === "radio") return choiceLabel(def, field, record);
     return String(value);
   };

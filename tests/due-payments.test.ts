@@ -24,14 +24,14 @@ for (const collection of Object.keys(FORMS) as (keyof typeof FORMS)[]) {
     assert.equal(due.values.payments, undefined);
     for (const paymentStatus of ["paid", "advance", "partial"]) {
       const result = await save(collection, { paymentStatus, paymentMode: "", payments: rows(["1000", "2026-12-02"]) });
-      assert.ok(!result.ok && /Payment mode is required/.test(result.error), paymentStatus);
+      assert.ok(!result.ok && /Payment mode is required|how the 1st payment was paid/.test(result.error), paymentStatus);
     }
   });
 
   test(`${collection}: paying on a Due entry needs a mode, then makes it Part paid or Paid`, async () => {
     const payments = rows(["15,000", "2026-12-05"]);
     const noMode = await save(collection, { paymentStatus: "due", payments });
-    assert.ok(!noMode.ok && /Payment mode is required/.test(noMode.error));
+    assert.ok(!noMode.ok && /how the 1st payment was paid/.test(noMode.error));
 
     const part = await save(collection, { paymentStatus: "due", paymentMode: "cash", payments });
     assert.ok(part.ok);

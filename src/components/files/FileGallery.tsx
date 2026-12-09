@@ -86,7 +86,7 @@ export function FileGallery({ projectId, files, canEdit }: { projectId: string; 
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" disabled={pending} onClick={() => cameraRef.current?.click()} className={buttonClass("primary", "sm")}>
-              <Camera className="h-3.5 w-3.5" aria-hidden /> {kind === "bill" ? "Scan bill" : "Take photo"}
+              <Camera className="h-3.5 w-3.5" aria-hidden /> {kind === "bill" ? "Photo of bill" : "Take photo"}
             </button>
             <button type="button" disabled={pending} onClick={() => fileRef.current?.click()} className={buttonClass("secondary", "sm")}>
               Choose files

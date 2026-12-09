@@ -44,7 +44,7 @@ export function AttachmentPicker({
           onClick={() => cameraRef.current?.click()}
           className={buttonClass("primary", "sm")}
         >
-          <Camera className="h-3.5 w-3.5" aria-hidden /> {isBill ? "Scan bill" : "Take photo"}
+          <Camera className="h-3.5 w-3.5" aria-hidden /> {isBill ? "Photo of bill" : "Take photo"}
         </button>
         <button
           type="button"

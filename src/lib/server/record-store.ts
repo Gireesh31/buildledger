@@ -70,6 +70,13 @@ export async function listRecordsForProjects<const T extends CollectionName>(pro
   return result;
 }
 
+/** One entry, or undefined when it isn't in this project's collection. */
+export async function getRecord(collection: CollectionName, projectId: string, id: string): Promise<LedgerRecord | undefined> {
+  if (!isUuid(projectId) || !isUuid(id)) return undefined;
+  const row = must(await (await db()).from("records").select("*").eq("id", id).eq("project_id", projectId).eq("collection", collection).maybeSingle<RecordRow>());
+  return row ? fromRow(row) : undefined;
+}
+
 export async function recordExists(collection: CollectionName, projectId: string, id: string): Promise<boolean> {
   if (!isUuid(projectId) || !isUuid(id)) return false;
   const { count } = await (await db())

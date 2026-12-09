@@ -30,7 +30,7 @@ export default async function MaterialsPage({ params }: PageProps<"/projects/[pr
         icon={Package}
         accent="amber"
         title="Materials"
-        description="Material purchases by quantity and price per unit. Scan the bill to fill the form."
+        description="Material purchases by quantity, with the price per unit or the bill total."
         actions={
           <ExportPdfButton projectId={projectId} projectName={project.name} collection="materials" title="Material purchases" />
         }
@@ -63,10 +63,9 @@ export default async function MaterialsPage({ params }: PageProps<"/projects/[pr
         ]}
         attachments={attachments.filter((a) => a.collection === "materials")}
         attachmentKind="bill"
-        scan="material"
         catalog="material"
         title="Material list"
-        emptyText="No materials yet. Add one or scan a bill."
+        emptyText="No materials yet. Add your first purchase above."
       />
     </div>
   );

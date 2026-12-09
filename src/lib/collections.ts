@@ -44,6 +44,11 @@ export interface FieldDef {
   fromPayments?: boolean;
   /** Needed only once money has changed hands: may be left empty on a Due entry with no payment yet. */
   optionalWhenDue?: boolean;
+  /**
+   * Worked out as the product of these two when both are filled in (e.g. quantity × price per unit), and then
+   * shown but not typed; typed in otherwise (e.g. a bill's total when the price per unit isn't known).
+   */
+  filledBy?: readonly [string, string];
 }
 
 export interface CollectionDef {
@@ -214,14 +219,16 @@ export const collections = {
         hideInTable: true,
         describes: "category",
       },
-      { name: "unit", label: "Unit", kind: "select", required: true, options: materialUnits },
+      { name: "unit", label: "Unit", kind: "select", options: materialUnits },
       { name: "quantity", label: "Quantity", kind: "number", required: true },
-      { name: "unitPrice", label: "Price per unit", kind: "money", required: true },
+      { name: "unitPrice", label: "Price per unit", kind: "money" },
+      // Quantity × price per unit when the price is known; otherwise the bill's total, typed in.
+      { name: "totalAmount", label: "Total amount", kind: "money", filledBy: ["quantity", "unitPrice"], hideInTable: true },
       paymentModeField,
       billPaymentStatusField,
       paidAmountField,
       paymentsField,
-      { name: "amount", label: "Total price", kind: "money", computed: { product: ["quantity", "unitPrice"] } },
+      { name: "amount", label: "Total price", kind: "money", computed: { product: ["quantity", "unitPrice"], fallback: "totalAmount" } },
     ],
   },
   workers: {
@@ -419,20 +426,38 @@ export function isFieldVisible(field: FieldDef, values: Record<string, unknown>)
 export function isFieldInForm(field: FieldDef, values: Record<string, unknown>, editing = false): boolean {
   if (field.computed || !isFieldVisible(field, values)) return false;
   const open = values.paymentStatus === "partial" || values.paymentStatus === "due";
-  if (field.kind === "payments") {
-    if (values.paymentStatus === "partial") return true;
-    if (values.paymentStatus === "due") return editing || hasPayment(values.payments);
-    // A Paid entry shows its payment rows only when it has some (it was paid in parts).
-    return readPayments(values.payments).length > 0;
-  }
+  if (field.kind === "payments") return paymentRowsShown(values, editing);
+  // Each payment row has its own payment mode, so the entry's one isn't asked for while paying in parts.
+  if (field.optionalWhenDue && open && paymentRowsShown(values, editing)) return false;
   return !(field.fromPayments && open);
 }
 
-/** Whether the form needs a value here: the payment mode isn't needed on a Due entry until a payment is entered. */
+/** The payment rows are on the form: part paid, a Due entry being edited or with a payment typed, or Paid in parts. */
+function paymentRowsShown(values: Record<string, unknown>, editing: boolean): boolean {
+  if (values.paymentStatus === "partial") return true;
+  if (values.paymentStatus === "due") return editing || hasPayment(values.payments);
+  return values.paymentStatus === "paid" && readPayments(values.payments).length > 0;
+}
+
+const filled = (value: unknown) => value !== undefined && value !== null && String(value).trim() !== "";
+const bothFilled = (names: readonly [string, string], values: Record<string, unknown>) => filled(values[names[0]]) && filled(values[names[1]]);
+
+/** A box worked out from two others (quantity × price per unit) right now: shown on the form, not typed. */
+export const isFilledIn = (field: FieldDef, values: Record<string, unknown>) => Boolean(field.filledBy && bothFilled(field.filledBy, values));
+
+/**
+ * Whether the form needs a value here: the payment mode isn't needed on a Due entry until a payment is entered,
+ * and a total amount is needed only when there's no price per unit to work it out from.
+ */
 export function isFieldRequired(field: FieldDef, values: Record<string, unknown>): boolean {
   if (field.optionalWhenDue && values.paymentStatus === "due" && !hasPayment(values.payments)) return false;
+  if (field.filledBy) return !bothFilled(field.filledBy, values);
   return field.required === true;
 }
+
+/** The payment mode choices (UPI, Cash, …), including ones an admin hid that older payments may still use. */
+export const paymentModeChoices = (): Option[] => allChoices("materials", "paymentMode");
+export const paymentModeLabel = (value: string | undefined) => (value ? (paymentModeChoices().find((o) => o.value === value)?.label ?? value) : "");
 
 /** An amount has been typed in one of the payment rows (a list or its JSON text), valid or not. */
 export function hasPayment(raw: unknown): boolean {
@@ -449,10 +474,11 @@ export function withFormChange(values: Record<string, string>, name: string, val
   return next;
 }
 
-/** One part payment: how much, and on which day ("YYYY-MM-DD"). */
+/** One part payment: how much, on which day ("YYYY-MM-DD"), and how it was paid (UPI, cash, …) when known. */
 export interface Payment {
   amount: number;
   date: string;
+  mode?: string;
 }
 
 /** The saved payments of an entry (stored as JSON text), or [] for none or anything unreadable. */
@@ -469,46 +495,58 @@ export function readPayments(raw: unknown): Payment[] {
   return list.flatMap((p) => {
     const amount = Number((p as Payment)?.amount);
     const date = String((p as Payment)?.date ?? "");
-    return Number.isFinite(amount) && amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date) ? [{ amount, date }] : [];
+    const mode = (p as Payment)?.mode;
+    return Number.isFinite(amount) && amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date) ? [{ amount, date, ...(typeof mode === "string" && mode && { mode }) }] : [];
   });
 }
 
 export const paymentsTotal = (payments: readonly Payment[]) => payments.reduce((sum, p) => sum + p.amount, 0);
 
 /**
- * The payment rows to show when an entry is opened: its saved payments, or for an entry saved before payments
- * had dates, its one "amount paid" as the first row (dated with the entry).
+ * The payments an entry already has: its saved ones, or for an entry saved before payments had dates, its one
+ * "amount paid" (dated with the entry). Payments saved before each had its own mode take the entry's mode.
  */
 export function startingPayments(record: Record<string, unknown> | undefined): Payment[] {
   if (!record) return [];
+  const entryMode = typeof record.paymentMode === "string" && record.paymentMode ? record.paymentMode : undefined;
+  const withMode = (p: Payment): Payment => (p.mode || !entryMode ? p : { ...p, mode: entryMode });
   const saved = readPayments(record.payments);
-  if (saved.length) return saved;
+  if (saved.length) return saved.map(withMode);
   const paid = Number(record.paidAmount ?? record.amountPaid) || 0;
   const date = String(record.date ?? "");
-  return paid > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date) ? [{ amount: paid, date }] : [];
-}
-
-/** A payment row as typed on the form (text boxes, so both values are strings). */
-export interface PaymentRow {
-  amount: string;
-  date: string;
+  return paid > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date) ? [withMode({ amount: paid, date })] : [];
 }
 
 /**
- * The form's payment rows, as JSON text: every payment saved so far, then one empty row (dated today) for the
- * next payment. So each time a part-paid entry is edited there is a fresh amount box with its date beside it.
+ * A payment row as on the form (text boxes, so the values are strings). `locked`: saved before, so it's shown
+ * but can't be changed; only new payments are typed.
+ */
+export interface PaymentRow {
+  amount: string;
+  date: string;
+  mode: string;
+  locked?: boolean;
+}
+
+/**
+ * The form's payment rows, as JSON text: the payments saved so far (locked), then one empty row dated today for
+ * the next payment, with its own amount, date and payment mode.
  */
 export function paymentRowsFor(record: Record<string, unknown> | undefined, today: string): string {
-  const rows: PaymentRow[] = startingPayments(record).map((p) => ({ amount: String(p.amount), date: p.date }));
-  rows.push({ amount: "", date: today });
+  const rows: PaymentRow[] = startingPayments(record).map((p) => ({ amount: String(p.amount), date: p.date, mode: p.mode ?? "", locked: true }));
+  rows.push(blankPaymentRow(today));
   return JSON.stringify(rows);
 }
+
+export const blankPaymentRow = (today: string): PaymentRow => ({ amount: "", date: today, mode: "" });
 
 /** The rows in a form value written by paymentRowsFor (or [] when it isn't one). */
 export function readPaymentRows(value: string | undefined): PaymentRow[] {
   try {
     const list = JSON.parse(value ?? "[]");
-    return Array.isArray(list) ? list.map((r) => ({ amount: String(r?.amount ?? ""), date: String(r?.date ?? "") })) : [];
+    return Array.isArray(list)
+      ? list.map((r) => ({ amount: String(r?.amount ?? ""), date: String(r?.date ?? ""), mode: String(r?.mode ?? ""), ...(r?.locked === true && { locked: true }) }))
+      : [];
   } catch {
     return [];
   }
@@ -517,12 +555,16 @@ export function readPaymentRows(value: string | undefined): PaymentRow[] {
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 /**
- * Each payment on its own line, for saved entries and PDFs: "1st payment: ₹20,000 on 1 Dec 2026", then
- * "2nd payment: ₹10,000 on 5 Dec 2026". Money and dates are formatted by the caller.
+ * Each payment on its own line, for saved entries and PDFs: "1st payment: ₹5,000 on 6 Dec 2026 by UPI", then
+ * "2nd payment: ₹4,000 on 7 Dec 2026 by Cash". Money and dates are formatted by the caller. `entryMode` is the
+ * mode for payments saved before each one had its own.
  */
-export function paymentsText(raw: unknown, money: (n: number) => string, day: (iso: string) => string): string {
+export function paymentsText(raw: unknown, money: (n: number) => string, day: (iso: string) => string, entryMode?: unknown): string {
   return readPayments(raw)
-    .map((p, i) => `${ordinal(i + 1)} payment: ${money(p.amount)} on ${day(p.date)}`)
+    .map((p, i) => {
+      const mode = paymentModeLabel(p.mode ?? (typeof entryMode === "string" ? entryMode : undefined));
+      return `${ordinal(i + 1)} payment: ${money(p.amount)} on ${day(p.date)}${mode ? ` by ${mode}` : ""}`;
+    })
     .join("\n");
 }
 
@@ -543,8 +585,10 @@ export function computeField(def: CollectionDef, field: FieldDef, values: Record
   const [a, b] = field.computed.product;
   // readNumber, so totals already work while a dictated "five hundred" is still in the box.
   const num = (name: string) => readNumber(values[name] as string | number | undefined) ?? 0;
+  // The fallback (a typed total) counts when the two can't give one: hidden, or one of them left empty.
+  const usable = (name: string) => shown(name) && (!field.computed!.fallback || filled(values[name]));
   const value =
-    shown(a) && shown(b)
+    usable(a) && usable(b)
       ? num(a) * num(b)
       : field.computed.fallback && shown(field.computed.fallback)
         ? num(field.computed.fallback)

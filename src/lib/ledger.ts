@@ -180,16 +180,18 @@ export function workerPaid(worker: LedgerRecord): number {
  */
 function datedPayments(record: LedgerRecord, paid: number): Payment[] {
   const payments: Payment[] = [];
+  const entryMode = typeof record.paymentMode === "string" && record.paymentMode ? record.paymentMode : undefined;
   let left = paid;
   for (const p of readPayments(record.payments)) {
     const amount = Math.min(p.amount, left);
-    if (amount > 0) payments.push({ amount, date: p.date });
+    const mode = p.mode ?? entryMode;
+    if (amount > 0) payments.push({ amount, date: p.date, ...(mode && { mode }) });
     left = toPaise(left - amount);
   }
   if (left > 0) {
     const last = payments.at(-1);
     if (last) last.amount = toPaise(last.amount + left);
-    else payments.push({ amount: left, date: entryDate(record) });
+    else payments.push({ amount: left, date: entryDate(record), ...(entryMode && { mode: entryMode }) });
   }
   return payments;
 }

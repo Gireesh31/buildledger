@@ -4,7 +4,7 @@ import { featureOff } from "@/lib/server/app-settings";
 import { isCollectionName } from "@/lib/collections";
 import { requireProjectAccess } from "@/lib/server/access";
 import { updateProject } from "@/lib/server/project-store";
-import { deleteRecord, recordExists, replaceRecord } from "@/lib/server/record-store";
+import { deleteRecord, getRecord, recordExists, replaceRecord } from "@/lib/server/record-store";
 import { parseRecord } from "@/lib/validation";
 
 type Context = RouteContext<"/api/projects/[projectId]/records/[collection]/[recordId]">;
@@ -19,8 +19,10 @@ export async function PUT(request: Request, { params }: Context) {
   const off = await featureOff(featureForCollection(collection));
   if (off) return off;
 
-  const body = await request.json().catch(() => null);
-  const parsed = await parseRecord(collection, body, (ref, id) => recordExists(ref, projectId, id));
+  const [body, saved] = await Promise.all([request.json().catch(() => null), getRecord(collection, projectId, recordId)]);
+  if (!saved) return notFound("Record");
+  // With the entry as saved, so its earlier payments stay as they were.
+  const parsed = await parseRecord(collection, body, (ref, id) => recordExists(ref, projectId, id), saved);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   const record = await replaceRecord(collection, projectId, recordId, parsed.values);

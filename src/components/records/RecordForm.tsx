@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, CalendarClock, CircleAlert, CircleCheck, FileText, IndianRupee, Landmark, List, Plus, Smartphone, Trash2, type LucideIcon } from "lucide-react";
+import { Banknote, CalendarClock, CircleAlert, CircleCheck, FileText, IndianRupee, Landmark, List, Lock, Plus, Smartphone, Trash2, type LucideIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { FormMessage, sendJson } from "@/components/auth/form";
 import { buttonClass, inputClass } from "@/components/ui/primitives";
@@ -10,6 +10,10 @@ import {
   hasPayment,
   isFieldInForm,
   isFieldRequired,
+  isFilledIn,
+  blankPaymentRow,
+  paymentModeLabel,
+  type PaymentRow,
   paymentRowsFor,
   paymentsTotal,
   readPaymentRows,
@@ -20,9 +24,7 @@ import {
   type Option,
 } from "@/lib/collections";
 import { catalogs, type Catalog, type CatalogName } from "@/lib/catalogs";
-import { formatINR, todayISO } from "@/lib/format";
-import { parseMaterialBill, type MaterialValues } from "@/lib/material-parse";
-import { scanBill } from "@/lib/ocr";
+import { formatDate, formatINR, todayISO } from "@/lib/format";
 import { tidyNumberText } from "@/lib/spoken-number";
 import type { AttachmentKind, LedgerRecord } from "@/lib/types";
 import { AttachmentPicker } from "./AttachmentPicker";
@@ -34,8 +36,6 @@ export interface RecordFormProps {
   record?: LedgerRecord;
   refOptions: Partial<Record<CollectionName, Option[]>>;
   attachmentKind?: AttachmentKind;
-  /** Read bill photos with OCR and fill the form from them. */
-  scan?: "material";
   /** Shop-style picture picker shown above the fields. */
   catalog?: CatalogName;
   /** Show "Add more" so several items can be entered and saved together. */
@@ -48,12 +48,6 @@ export interface RecordFormProps {
   /** Label for the secondary button (e.g. "Clear" when the form is always open). */
   cancelLabel?: string;
 }
-
-type ScanState =
-  | { status: "idle" }
-  | { status: "reading"; progress: number }
-  | { status: "done"; filled: string[]; missing: string[]; billTotal: number | null; text: string }
-  | { status: "failed"; message: string; text?: string };
 
 type Values = Record<string, string>;
 
@@ -75,7 +69,7 @@ function initialValues(fields: readonly FieldDef[], record?: LedgerRecord, blank
   return values;
 }
 
-export function RecordForm({ projectId, collection, record, refOptions, attachmentKind, scan, catalog, multiple, onDone, onCancel, onSaved, cancelLabel = "Cancel" }: RecordFormProps) {
+export function RecordForm({ projectId, collection, record, refOptions, attachmentKind, catalog, multiple, onDone, onCancel, onSaved, cancelLabel = "Cancel" }: RecordFormProps) {
   const def = getCollection(collection);
   // Text fields that only appear for "Other" in a dropdown (material name, vehicle name) are typed into that dropdown's own box.
   const otherText = new Map(
@@ -89,16 +83,12 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
   const pickerDef: Catalog | undefined = catalog ? catalogs[catalog] : undefined;
   const pickerBlank = pickerDef ? [pickerDef.choiceField, ...(pickerDef.unitField ? [pickerDef.unitField] : [])] : [];
   const [items, setItems] = useState<Values[]>(() => [initialValues(def.fields, record, pickerBlank)]);
-  // The item the picture picker and bill scan fill in.
+  // The item the picture picker fills in.
   const [active, setActive] = useState(0);
   const values = items[active] ?? items[0];
   const [files, setFiles] = useState<File[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [scanState, setScanState] = useState<ScanState>({ status: "idle" });
-  // When a bill shows only its total, price per unit is worked out from the quantity the user types.
-  const [billTotal, setBillTotal] = useState<number | null>(null);
-  const [priceFromTotal, setPriceFromTotal] = useState(false);
 
   const updateItem = (index: number, change: (current: Values) => Values) =>
     setItems((list) => list.map((item, i) => (i === index ? change(item) : item)));
@@ -111,12 +101,8 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
         const unit = pickerDef.items.find((item) => item.value === value)?.unit;
         if (unit) next[pickerDef.unitField] = unit;
       }
-      if (name === "quantity" && index === active && priceFromTotal && billTotal && Number(value) > 0) {
-        next.unitPrice = String(Math.round((billTotal / Number(value)) * 100) / 100);
-      }
       return next;
     });
-    if (name === "unitPrice") setPriceFromTotal(false);
   }
 
   /** Adds another item below, starting from the same date so a day's purchases go in quickly. */
@@ -125,8 +111,6 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
     if (def.dateField && values[def.dateField]) fresh[def.dateField] = values[def.dateField];
     setItems((list) => [...list, fresh]);
     setActive(items.length);
-    setBillTotal(null);
-    setPriceFromTotal(false);
   }
 
   /** A picture tapped in the picker: fills an empty item, or adds a new one when the form takes several. */
@@ -148,44 +132,6 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
   function removeItem(index: number) {
     setItems((list) => list.filter((_, i) => i !== index));
     setActive((current) => (current === index ? Math.max(0, index - 1) : current > index ? current - 1 : current));
-  }
-
-  /** Applies whichever parsed values were found; returns the labels of the fields it filled. */
-  function applyMaterialValues(parsed: MaterialValues): string[] {
-    const found = Object.entries(parsed).filter(([name, value]) => value && def.fields.some((f) => f.name === name)) as [string, string][];
-    updateItem(active, (current) => ({ ...current, ...Object.fromEntries(found) }));
-    return found.map(([name]) => def.fields.find((f) => f.name === name)!.label);
-  }
-
-  async function handleBillImage(file: File) {
-    if (scan !== "material") return;
-    if (!file.type.startsWith("image/") || file.type === "image/heic") {
-      setScanState({ status: "failed", message: "Only JPG, PNG or WebP photos can be read automatically. The file is still attached." });
-      return;
-    }
-    setScanState({ status: "reading", progress: 0 });
-    try {
-      const { result, text } = await scanBill(
-        file,
-        parseMaterialBill,
-        (r) => Boolean(r.quantity && r.unitPrice),
-        (progress) => setScanState({ status: "reading", progress }),
-      );
-      const filled = applyMaterialValues(result);
-      const missing = (["quantity", "unitPrice"] as const)
-        .filter((name) => !result[name])
-        .map((name) => def.fields.find((f) => f.name === name)!.label);
-      const total = result.billTotal && missing.length > 0 ? Number(result.billTotal) : null;
-      setBillTotal(total);
-      setPriceFromTotal(total !== null);
-      setScanState(
-        filled.length > 0 || total
-          ? { status: "done", filled, missing, billTotal: total, text }
-          : { status: "failed", message: "Couldn't find the material details on this bill. Please fill them in.", text },
-      );
-    } catch {
-      setScanState({ status: "failed", message: "Couldn't read the bill (check your internet connection the first time). Please fill in the form." });
-    }
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -234,13 +180,6 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
     <form onSubmit={handleSubmit} className="animate-scale-in flex flex-col gap-4 rounded-xl border border-foreground/[0.09] bg-surface p-5 shadow-sm">
       <h3 className="text-sm font-semibold">{record ? `Edit ${def.singular.toLowerCase()}` : `New ${def.singular.toLowerCase()}`}</h3>
       {error && <FormMessage tone="error">{error}</FormMessage>}
-
-      {attachmentKind && scan && (
-        <>
-          <AttachmentPicker kind={attachmentKind} files={files} onChange={setFiles} onImageAdded={handleBillImage} />
-          <ScanStatus state={scanState} />
-        </>
-      )}
 
       {catalog && (
         <CatalogPicker
@@ -296,6 +235,17 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
                   className={`grid gap-x-4 gap-y-3 sm:grid-cols-2 ${COLUMNS[fields.filter((f) => f.kind !== "radio" && f.kind !== "textarea" && f.kind !== "payments").length] ?? "lg:grid-cols-3"}`}
                 >
                   {fields.map((field) => {
+                    if (isFilledIn(field, item)) {
+                      return (
+                        <div key={field.name} className="flex min-w-0 flex-col gap-1.5 text-sm">
+                          <span className="font-medium text-foreground/80">{field.label}</span>
+                          <output aria-live="polite" className={`${inputClass} flex items-center bg-foreground/[0.04] font-semibold tabular-nums`}>
+                            {formatINR(computeField(def, { ...field, computed: { product: field.filledBy! } }, item), true)}
+                          </output>
+                          <span className="text-xs text-foreground/55">Quantity × price per unit</span>
+                        </div>
+                      );
+                    }
                     const plain = (f: FieldDef) => (
                       <label key={f.name} className={`flex min-w-0 flex-col gap-1.5 text-sm ${f.kind === "textarea" ? "col-span-full" : ""}`}>
                         <FieldLabel field={f} />
@@ -303,7 +253,7 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
                       </label>
                     );
                     if (field.kind === "payments") {
-                      return <PaymentRowsInput key={field.name} value={item[field.name] ?? ""} status={item.paymentStatus} onChange={(v) => set(field.name, v, itemIndex)} />;
+                      return <PaymentRowsInput key={field.name} value={item[field.name] ?? ""} status={item.paymentStatus} modes={def.fields.find((f) => f.name === "paymentMode")?.options ?? []} onChange={(v) => set(field.name, v, itemIndex)} />;
                     }
                     return field.kind === "radio" ? (
                       <RadioField
@@ -332,7 +282,8 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
             ))}
 
             {def.fields
-              .filter((field) => field.computed)
+              // A total shown in its own box on the form (Total amount) isn't repeated here.
+              .filter((field) => field.computed && !def.fields.some((f) => f.filledBy && f.name === field.computed?.fallback))
               .map((field) => (
                 <div
                   key={field.name}
@@ -381,7 +332,7 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
             </div>
           ))}
 
-      {attachmentKind && !scan && <AttachmentPicker kind={attachmentKind} files={files} onChange={setFiles} />}
+      {attachmentKind && <AttachmentPicker kind={attachmentKind} files={files} onChange={setFiles} />}
 
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className={buttonClass("secondary")}>
@@ -464,68 +415,95 @@ function FieldInput({
  * Part payments: one row per payment, the amount with its date on the right. The last row is empty, ready for
  * the next payment, so every time a part-paid or due entry is edited there's a new box to fill in.
  */
-function PaymentRowsInput({ value, status, onChange }: { value: string; status: string; onChange: (value: string) => void }) {
+/**
+ * Part payments: the ones saved before are shown locked (amount, date, how it was paid); only the new one is
+ * typed, with its own date and payment mode. Typing an amount in the last row adds another empty row.
+ */
+function PaymentRowsInput({ value, status, modes, onChange }: { value: string; status: string; modes: readonly Option[]; onChange: (value: string) => void }) {
   const settled = status === "paid";
   const rows = readPaymentRows(value);
   const total = paymentsTotal(readPayments(value));
-  const update = (index: number, change: Partial<{ amount: string; date: string }>) => {
+  const update = (index: number, change: Partial<PaymentRow>) => {
     const next = rows.map((row, i) => (i === index ? { ...row, ...change } : row));
-    // Typing into the empty last row adds a fresh empty row after it.
-    if (index === rows.length - 1 && change.amount) next.push({ amount: "", date: todayISO() });
+    if (index === rows.length - 1 && change.amount) next.push(blankPaymentRow(todayISO()));
     onChange(JSON.stringify(next));
   };
   const remove = (index: number) => onChange(JSON.stringify(rows.filter((_, i) => i !== index)));
+  const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
   return (
-    <fieldset className="col-span-full flex flex-col gap-2 text-sm">
-      <div className="grid grid-cols-[1fr_1fr_2rem] gap-x-3 font-medium text-foreground/80">
-        {settled ? (
-          <span>Payments made</span>
-        ) : (
-          <span>
-            Amount paid {status === "partial" && <span className="text-critical">*</span>}
-          </span>
-        )}
-        <span>Paid on</span>
-      </div>
+    <fieldset className="col-span-full flex flex-col gap-3 text-sm">
+      <legend className="mb-1 font-medium text-foreground/80">
+        {settled ? "Payments made" : "Payments"} {status === "partial" && <span className="text-critical">*</span>}
+      </legend>
       {rows.map((row, index) => {
+        if (row.locked) {
+          return (
+            <p key={index} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-foreground/[0.08] bg-foreground/[0.03] px-3 py-2">
+              <Lock className="h-3.5 w-3.5 text-foreground/45" aria-label="Saved, can't be changed" />
+              <span className="text-foreground/60">{ordinal(index + 1)} payment</span>
+              <span className="font-semibold tabular-nums">{formatINR(Number(row.amount), true)}</span>
+              <span className="text-foreground/60">on {formatDate(row.date)}</span>
+              {row.mode && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand">{paymentModeLabel(row.mode)}</span>}
+            </p>
+          );
+        }
         const isNew = index === rows.length - 1 && !row.amount;
         // Fully paid: just the payments made, no box for another one.
         if (settled && !row.amount) return null;
         return (
-          <div key={index} className="grid grid-cols-[1fr_1fr_2rem] items-center gap-x-3">
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-foreground/50">₹</span>
-              <input
-                value={row.amount}
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder={isNew && index > 0 ? "Next" : "0"}
-                aria-label={`Payment ${index + 1} amount`}
-                onChange={(e) => update(index, { amount: e.target.value })}
-                onBlur={(e) => update(index, { amount: tidyNumberText(e.target.value) })}
-                className={`${inputClass} pl-7`}
-              />
+          <div key={index} className="flex flex-col gap-2 rounded-lg border border-brand/25 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-foreground/60">
+                {ordinal(index + 1)} payment{isNew && index > 0 ? " (new)" : ""}
+              </span>
+              {!isNew && (
+                <button
+                  type="button"
+                  onClick={() => remove(index)}
+                  aria-label={`Remove payment ${index + 1}`}
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-foreground/45 hover:bg-critical/10 hover:text-critical"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                </button>
+              )}
             </div>
-            <input
-              type="date"
-              value={row.date}
-              aria-label={`Payment ${index + 1} date`}
-              onChange={(e) => update(index, { date: e.target.value })}
-              className={inputClass}
-            />
-            {!isNew ? (
-              <button
-                type="button"
-                onClick={() => remove(index)}
-                aria-label={`Remove payment ${index + 1}`}
-                className="flex h-8 w-8 items-center justify-center rounded-md text-foreground/45 hover:bg-critical/10 hover:text-critical"
-              >
-                <Trash2 className="h-4 w-4" aria-hidden />
-              </button>
-            ) : (
-              <span />
-            )}
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-foreground/50">₹</span>
+                <input
+                  value={row.amount}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="Amount"
+                  aria-label={`Payment ${index + 1} amount`}
+                  onChange={(e) => update(index, { amount: e.target.value })}
+                  onBlur={(e) => update(index, { amount: tidyNumberText(e.target.value) })}
+                  className={`${inputClass} pl-7`}
+                />
+              </div>
+              <input type="date" value={row.date} aria-label={`Payment ${index + 1} date`} onChange={(e) => update(index, { date: e.target.value })} className={inputClass} />
+            </div>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`Payment ${index + 1} paid by`}>
+              {modes.map((option) => {
+                const Icon = CHOICE_ICONS[option.value];
+                const on = row.mode === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => update(index, { mode: on ? "" : option.value })}
+                    className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition duration-200 ${on ? "border-brand bg-brand text-white" : "border-foreground/15 bg-surface hover:border-brand/50"}`}
+                  >
+                    {Icon && <Icon className="h-4 w-4" aria-hidden />}
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+            {row.amount.trim() !== "" && !row.mode && <span className="text-xs text-critical">Choose how this payment was made.</span>}
           </div>
         );
       })}
@@ -605,40 +583,6 @@ function BalanceDue({ total, paid, wasDue }: { total: number; paid: number; wasD
         </span>
       ) : (
         <span className="text-sm font-medium text-critical">That’s {formatINR(-balance, true)} more than the total. Check the amounts.</span>
-      )}
-    </div>
-  );
-}
-
-function ScanStatus({ state }: { state: ScanState }) {
-  if (state.status === "idle") return null;
-  if (state.status === "reading") {
-    return (
-      <p className="text-xs text-foreground/70" role="status">
-        Reading bill… {Math.round(state.progress * 100)}%
-        {state.progress === 0 && " (the first scan downloads the reader, so it takes a little longer)"}
-      </p>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-1">
-      {state.status === "done" ? (
-        <FormMessage tone={state.missing.length === 0 ? "success" : "error"}>
-          {state.filled.length > 0 && `Filled from bill: ${state.filled.join(", ")}. `}
-          {state.missing.length === 0
-            ? "Check the values before saving."
-            : state.billTotal
-              ? `Bill total ${formatINR(state.billTotal, true)} found. Enter the quantity and the price per unit is worked out from it.`
-              : `Couldn't read: ${state.missing.join(", ")}. Please fill ${state.missing.length === 1 ? "it" : "them"} in.`}
-        </FormMessage>
-      ) : (
-        <FormMessage tone="error">{state.message}</FormMessage>
-      )}
-      {state.text && (
-        <details className="text-xs text-foreground/60">
-          <summary className="cursor-pointer">Text read from the bill</summary>
-          <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-foreground/5 p-2 font-mono">{state.text}</pre>
-        </details>
       )}
     </div>
   );

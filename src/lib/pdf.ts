@@ -125,7 +125,7 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
         m.material,
         m.unit,
         num(m.quantity),
-        money(m.unitPrice),
+        m.unitPrice === null ? "-" : money(m.unitPrice),
         m.paymentMode || "-",
         status(m.status),
         m.paidAmount > 0 ? money(m.paidAmount) : "-",

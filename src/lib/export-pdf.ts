@@ -40,7 +40,7 @@ export async function downloadCollectionPdf(
     if (field.kind === "money") return money(Number(value));
     if (field.kind === "number") return Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 });
     if (field.kind === "date") return formatDate(String(value));
-    if (field.kind === "payments") return paymentsText(value, money, formatDate);
+    if (field.kind === "payments") return paymentsText(value, money, formatDate, record.paymentMode);
     if (field.kind === "select" || field.kind === "radio") return choiceLabel(def, field, record);
     if (field.kind === "ref") return refNames.get(String(value)) ?? "(deleted)";
     return String(value);

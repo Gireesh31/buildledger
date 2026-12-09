@@ -16,7 +16,7 @@ interface CatalogPickerProps {
 }
 
 /**
- * Shop-style grid: tap + / − under an item to put it in the form with that count.
+ * Shop-style grid: tap a picture to put the item in the form (and, where the catalog has a counter, + / − for its count).
  * Each picked item has its own entry in the form, so several can be picked at once.
  */
 export function CatalogPicker({ catalog, items, onChange, onPick, onRemove }: CatalogPickerProps) {
@@ -79,6 +79,7 @@ export function CatalogPicker({ catalog, items, onChange, onPick, onRemove }: Ca
                 <span className="line-clamp-1 text-sm font-medium">{label}</span>
                 <span className="text-xs text-foreground/50">{item.caption}</span>
               </button>
+              {catalog.counter && (
               <div className="flex items-center gap-1" role="group" aria-label={`${label} ${catalog.countField}`}>
                 <button
                   type="button"
@@ -101,6 +102,7 @@ export function CatalogPicker({ catalog, items, onChange, onPick, onRemove }: Ca
                   <Plus className="h-3 w-3" />
                 </button>
               </div>
+              )}
             </li>
           );
         })}

@@ -104,6 +104,7 @@ export function CatalogPicker({
                 </Text>
                 <Text style={{ fontSize: 11.5, color: colors.muted }}>{item.caption}</Text>
               </Pressable>
+              {catalog.counter ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Pressable
                   accessibilityLabel={`Less ${label}`}
@@ -126,6 +127,7 @@ export function CatalogPicker({
                   <Plus size={13} color="#fff" />
                 </Pressable>
               </View>
+              ) : null}
             </View>
           );
         })}

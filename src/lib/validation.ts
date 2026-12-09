@@ -1,4 +1,4 @@
-import { computeField, getCollection, hasPayment, isFieldInForm, isFieldRequired, isTeam, paymentsTotal, type CollectionName, type FieldDef, type Payment } from "@/lib/collections";
+import { computeField, getCollection, hasPayment, isFieldInForm, isFieldRequired, isFilledIn, isTeam, paymentModeChoices, paymentsTotal, startingPayments, type CollectionName, type FieldDef, type Payment } from "@/lib/collections";
 import { formatINR } from "@/lib/format";
 import type { InviteRole, Project, ProjectStatus, ProjectType } from "@/lib/types";
 import { readNumber } from "@/lib/spoken-number";
@@ -134,6 +134,8 @@ export async function parseRecord(
   collection: CollectionName,
   body: unknown,
   refExists: (collection: CollectionName, id: string) => Promise<boolean>,
+  /** The entry as saved, when it's being edited: its earlier payments can't be changed. */
+  saved?: Record<string, unknown>,
 ): Promise<{ ok: true; values: RecordValues } | { ok: false; error: string }> {
   if (typeof body !== "object" || body === null) return { ok: false, error: "Invalid JSON body." };
   const input = { ...(body as Record<string, unknown>) };
@@ -145,18 +147,24 @@ export async function parseRecord(
   if (paidNow > 0 && !hasPayment(input.payments)) input.payments = [{ amount: paidNow, date: input.date }];
   for (const field of fields) {
     if (!isFieldInForm(field, input)) continue;
+    // Worked out from quantity × price per unit, so not stored (the total is computed below).
+    if (isFilledIn(field, input)) continue;
     const raw = input[field.name];
     const empty = raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "");
     if (empty) {
+      if (field.filledBy && isFieldRequired(field, input)) return { ok: false, error: "Enter the price per unit, or the total amount." };
       if (isFieldRequired(field, input)) return { ok: false, error: `${field.label} is required.` };
       continue;
     }
-    const result = await parseFieldValue(field, raw, refExists);
-    // Payment rows with nothing filled in: no payments (part paid then asks for the amount below).
-    if (result === "" && field.kind === "payments") continue;
-    if (result === null) {
-      return { ok: false, error: field.kind === "payments" ? "Enter an amount and a date for each payment." : `Invalid ${field.label.toLowerCase()}.` };
+    if (field.kind === "payments") {
+      const rows = parsePaymentRows(raw, startingPayments(saved), input.paymentMode);
+      if (typeof rows === "object") return rows;
+      // Payment rows with nothing filled in: no payments (part paid then asks for the amount below).
+      if (rows) values[field.name] = rows;
+      continue;
     }
+    const result = await parseFieldValue(field, raw, refExists);
+    if (result === null) return { ok: false, error: `Invalid ${field.label.toLowerCase()}.` };
     values[field.name] = result;
   }
 
@@ -164,6 +172,12 @@ export async function parseRecord(
   for (const field of fields) {
     if (!field.computed) continue;
     values[field.name] = computeField(getCollection(collection), field, values);
+  }
+
+  // With payment rows, the entry's payment mode is the latest payment's.
+  if (typeof values.payments === "string") {
+    const latest = (JSON.parse(values.payments) as Payment[]).at(-1)?.mode;
+    if (latest && values.paymentMode === undefined) values.paymentMode = latest;
   }
 
   // The first payment on a Due entry makes it part paid (or Paid, below, when it covers everything).
@@ -206,34 +220,48 @@ export async function parseRecord(
 }
 
 /**
- * Part payments from the form: a list (or its JSON text) of { amount, date }. Rows with no amount are dropped
- * (the form's new row starts with today's date); a bad amount or a missing or bad date makes the list invalid.
- * Stored as JSON text, oldest first, at most 100 rows.
+ * Part payments from the form: a list (or its JSON text) of { amount, date, mode }. Rows with no amount are
+ * dropped (the form's new row starts with today's date). The payments already saved (`earlier`) must come first
+ * and unchanged: once saved, a payment stays as it was. Each new one needs an amount, a date and how it was paid
+ * (older apps send that once for the whole entry: `entryMode`). Stored as JSON text, at most 100 rows.
  */
-function parsePaymentRows(raw: unknown): string | null {
+function parsePaymentRows(raw: unknown, earlier: Payment[], entryMode: unknown): string | { ok: false; error: string } {
+  const invalid = (error: string) => ({ ok: false as const, error });
   let list: unknown = raw;
   if (typeof raw === "string") {
     try {
       list = JSON.parse(raw);
     } catch {
-      return null;
+      return invalid("Enter an amount and a date for each payment.");
     }
   }
-  if (!Array.isArray(list)) return null;
-  if (list.length > 100) return null;
+  if (!Array.isArray(list) || list.length > 100) return invalid("Enter an amount and a date for each payment.");
+  const modes = new Set(paymentModeChoices().map((o) => o.value));
   const rows: Payment[] = [];
   for (const item of list) {
-    if (typeof item !== "object" || item === null) return null;
-    const { amount: rawAmount, date } = item as Record<string, unknown>;
+    if (typeof item !== "object" || item === null) return invalid("Enter an amount and a date for each payment.");
+    const { amount: rawAmount, date, mode } = item as Record<string, unknown>;
     if (rawAmount === undefined || rawAmount === null || String(rawAmount).trim() === "") continue;
     const amount = parseAmount(rawAmount);
-    if (amount === null || amount <= 0 || typeof date !== "string" || !isValidDate(date)) return null;
-    rows.push({ amount, date });
+    if (amount === null || amount <= 0 || typeof date !== "string" || !isValidDate(date)) return invalid("Enter an amount and a date for each payment.");
+    const before = earlier[rows.length];
+    if (before) {
+      // An earlier payment: it must be the same as when it was saved (its mode included, when it had one).
+      if (amount !== before.amount || date !== before.date || (before.mode && mode && mode !== before.mode)) {
+        return invalid("Payments already saved can't be changed. Only a new payment can be added.");
+      }
+      rows.push(before.mode ? before : { amount, date, ...(typeof mode === "string" && modes.has(mode) && { mode }) });
+      continue;
+    }
+    const how = typeof mode === "string" && mode ? mode : typeof entryMode === "string" ? entryMode : "";
+    if (!modes.has(how)) return invalid(`Choose how the ${ordinalOf(rows.length + 1)} payment was paid (UPI, cash, …).`);
+    rows.push({ amount, date, mode: how });
   }
-  if (rows.length === 0) return "";
-  rows.sort((a, b) => a.date.localeCompare(b.date));
-  return JSON.stringify(rows);
+  if (rows.length < earlier.length) return invalid("Payments already saved can't be removed.");
+  return rows.length === 0 ? "" : JSON.stringify(rows);
 }
+
+const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 async function parseFieldValue(
   field: FieldDef,
@@ -254,8 +282,6 @@ async function parseFieldValue(
       return typeof raw === "string" && field.ref && (await refExists(field.ref, raw)) ? raw : null;
     case "phone":
       return typeof raw === "string" && /^[+\d][\d\s-]{5,19}$/.test(raw.trim()) ? raw.trim() : null;
-    case "payments":
-      return parsePaymentRows(raw);
     case "textarea":
       return typeof raw === "string" && raw.length <= 2000 ? raw.trim() : null;
     default:

@@ -21,6 +21,8 @@ export interface Catalog {
   choiceField: string;
   /** Form field the − / + count goes into. */
   countField: string;
+  /** Show − / + under each picture; without them, the picture just picks the item and the count is typed in. */
+  counter?: boolean;
   /** Form field for the item's unit, if any. */
   unitField?: string;
   /** Extra values to set when + is tapped, e.g. switch to hourly charging. */
@@ -32,7 +34,7 @@ export interface Catalog {
 
 export const catalogs = {
   material: {
-    prompt: "Tap + to add a material",
+    prompt: "Tap a picture to add that material",
     choiceField: "category",
     countField: "quantity",
     unitField: "unit",
@@ -54,6 +56,7 @@ export const catalogs = {
   vehicle: {
     prompt: "Tap + to add a vehicle (each tap adds an hour)",
     choiceField: "vehicle",
+    counter: true,
     countField: "hours",
     onAdd: { chargeType: "hourly" },
     collection: "transport",

@@ -24,7 +24,8 @@ export interface ReportData {
     material: string;
     unit: string;
     quantity: number;
-    unitPrice: number;
+    /** null when the bill's total was typed in without a price per unit. */
+    unitPrice: number | null;
     /** "UPI", "Cash", …, or "" when not recorded. */
     paymentMode: string;
     status: PaymentStatus;
@@ -129,7 +130,7 @@ export interface PeriodReport {
   workers: (ReportData["workers"][number] & { due: number })[];
   transport: ReportData["transport"];
   /** Money handed over in the period, for bills and to workers and teams, on the day it was paid. */
-  payments: { date: string; payee: string; kind: "Material" | "Transport" | "Worker" | "Team"; amount: number }[];
+  payments: { date: string; payee: string; kind: "Material" | "Transport" | "Worker" | "Team"; amount: number; mode?: string }[];
   /** The date dues are worked out to: the period's last day, or today if that's still ahead. */
   duesAsOf: string;
   /** Outstanding as of `duesAsOf`, only people with something due. */

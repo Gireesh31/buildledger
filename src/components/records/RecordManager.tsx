@@ -22,7 +22,6 @@ interface RecordManagerProps {
   canEdit: boolean;
   attachments?: Attachment[];
   attachmentKind?: AttachmentKind;
-  scan?: "material";
   /** Shop-style picture picker in the form. */
   catalog?: CatalogName;
   /** Let a new entry hold several items ("Add more"). */
@@ -52,7 +51,6 @@ export function RecordManager({
   canEdit,
   attachments = [],
   attachmentKind,
-  scan,
   catalog,
   multiple,
   formFirst = false,
@@ -230,7 +228,6 @@ export function RecordManager({
             collection={collection}
             record={editing === "new" ? undefined : editing}
             refOptions={refOptions}
-            scan={scan}
             catalog={catalog}
             multiple={multiple}
             attachmentKind={attachmentKind}

@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from "lucide-react-native";
+import { Lock, Plus, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "./text";
@@ -9,6 +9,10 @@ import {
   hasPayment,
   isFieldInForm,
   isFieldRequired,
+  isFilledIn,
+  blankPaymentRow,
+  paymentModeLabel,
+  type PaymentRow,
   paymentRowsFor,
   paymentsTotal,
   readPaymentRows,
@@ -18,7 +22,7 @@ import {
   type FieldDef,
   type Option,
 } from "@/lib/collections";
-import { formatINR, todayISO } from "@/lib/format";
+import { formatDate, formatINR, todayISO } from "@/lib/format";
 import type { LedgerRecord } from "@/lib/types";
 import { api, errorMessage } from "./api";
 import { CatalogPicker } from "./CatalogPicker";
@@ -196,7 +200,21 @@ export function RecordForm({
             .map((f) => ({ ...f, required: isFieldRequired(f, item) }))
             .map((field) =>
               field.kind === "payments" ? (
-                <PaymentRowsInput key={field.name} value={item[field.name] ?? ""} status={item.paymentStatus} onChange={(v) => set(index, field.name, v)} />
+                <PaymentRowsInput
+                  key={field.name}
+                  value={item[field.name] ?? ""}
+                  status={item.paymentStatus}
+                  modes={def.fields.find((f) => f.name === "paymentMode")?.options ?? []}
+                  onChange={(v) => set(index, field.name, v)}
+                />
+              ) : isFilledIn(field, item) ? (
+                // Quantity × price per unit, worked out here instead of typed.
+                <Field key={field.name} label={field.label}>
+                  <View style={{ backgroundColor: colors.background, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, paddingVertical: 12 }}>
+                    <Text style={{ fontSize: 17, fontWeight: "700", color: colors.text }}>{formatINR(computeField(def, { ...field, computed: { product: field.filledBy! } }, item), true)}</Text>
+                    <Text style={{ fontSize: 12, color: colors.muted }}>Quantity × price per unit</Text>
+                  </View>
+                </Field>
               ) : (
                 <Field key={field.name} label={field.label} required={field.required}>
                   <FieldInput field={field} value={item[field.name] ?? ""} options={field.kind === "ref" ? refOptions : undefined} onChange={(v) => set(index, field.name, v)} />
@@ -205,7 +223,8 @@ export function RecordForm({
             )}
 
           {def.fields
-            .filter((f) => f.computed)
+            // A total shown in its own box on the form (Total amount) isn't repeated here.
+            .filter((f) => f.computed && !def.fields.some((x) => x.filledBy && x.name === f.computed?.fallback))
             .map((field) => (
               <View key={field.name} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", backgroundColor: colors.background, borderRadius: radius.md, padding: 12 }}>
                 <Text style={{ color: colors.muted, fontWeight: "600" }}>{field.label}</Text>
@@ -314,46 +333,73 @@ function paymentInOrder(fields: FieldDef[]): FieldDef[] {
  * Part payments: one row per payment, the amount with its date on the right. The last row is empty, ready for
  * the next payment, so every time a part-paid or due entry is edited there's a new box to fill in.
  */
-function PaymentRowsInput({ value, status, onChange }: { value: string; status: string; onChange: (value: string) => void }) {
+/**
+ * Part payments: the ones saved before are shown locked (amount, date, how it was paid); only the new one is
+ * typed, with its own date and payment mode. Typing an amount in the last row adds another empty row.
+ */
+function PaymentRowsInput({ value, status, modes, onChange }: { value: string; status: string; modes: readonly Option[]; onChange: (value: string) => void }) {
   const settled = status === "paid";
   const rows = readPaymentRows(value);
   const total = paymentsTotal(readPayments(value));
-  const update = (index: number, change: Partial<{ amount: string; date: string }>) => {
+  const update = (index: number, change: Partial<PaymentRow>) => {
     const next = rows.map((row, i) => (i === index ? { ...row, ...change } : row));
-    // Typing into the empty last row adds a fresh empty row after it.
-    if (index === rows.length - 1 && change.amount) next.push({ amount: "", date: todayISO() });
+    if (index === rows.length - 1 && change.amount) next.push(blankPaymentRow(todayISO()));
     onChange(JSON.stringify(next));
   };
   const remove = (index: number) => onChange(JSON.stringify(rows.filter((_, i) => i !== index)));
+  const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
   return (
-    <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: "row", gap: 10, paddingRight: 34 }}>
-        <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: colors.text }}>
-          {settled ? "Payments made" : "Amount paid "}
-          {status !== "partial" ? null : <Text style={{ color: colors.critical }}>*</Text>}
-        </Text>
-        <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: colors.text }}>Paid on</Text>
-      </View>
+    <View style={{ gap: 10 }}>
+      <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
+        {settled ? "Payments made" : "Payments "}
+        {status !== "partial" ? null : <Text style={{ color: colors.critical }}>*</Text>}
+      </Text>
       {rows.map((row, i) => {
+        if (row.locked) {
+          return (
+            <View
+              key={i}
+              accessibilityLabel={`${ordinal(i + 1)} payment, saved: ${formatINR(Number(row.amount), true)} on ${formatDate(row.date)}${row.mode ? ` by ${paymentModeLabel(row.mode)}` : ""}`}
+              style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, backgroundColor: colors.background, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 10 }}
+            >
+              <Lock size={13} color={colors.muted} />
+              <Text style={{ color: colors.muted, fontSize: 13 }}>{ordinal(i + 1)} payment</Text>
+              <Text style={{ color: colors.text, fontWeight: "700", fontSize: 14 }}>{formatINR(Number(row.amount), true)}</Text>
+              <Text style={{ color: colors.muted, fontSize: 13 }}>on {formatDate(row.date)}</Text>
+              {row.mode ? (
+                <Text style={{ color: colors.brand, backgroundColor: colors.brandSoft, fontSize: 12, fontWeight: "600", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, overflow: "hidden" }}>
+                  {paymentModeLabel(row.mode)}
+                </Text>
+              ) : null}
+            </View>
+          );
+        }
         const isNew = i === rows.length - 1 && !row.amount;
         // Fully paid: just the payments made, no box for another one.
         if (settled && !row.amount) return null;
         return (
-          <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Input prefix="₹" value={row.amount} onChangeText={(v) => update(i, { amount: v })} numeric placeholder={isNew && i > 0 ? "Next" : "0"} />
+          <View key={i} style={{ gap: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.brand + "40", padding: 10 }}>
+            <Text style={{ fontSize: 12.5, fontWeight: "600", color: colors.muted }}>
+              {ordinal(i + 1)} payment{isNew && i > 0 ? " (new)" : ""}
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Input prefix="₹" value={row.amount} onChangeText={(v) => update(i, { amount: v })} numeric placeholder="Amount" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <DateInput value={row.date} onChange={(v) => update(i, { date: v })} />
+              </View>
+              {isNew ? (
+                <View style={{ width: 24 }} />
+              ) : (
+                <Pressable onPress={() => remove(i)} hitSlop={10} accessibilityLabel={`Remove payment ${i + 1}`} style={{ width: 24, alignItems: "center" }}>
+                  <Trash2 size={17} color={colors.critical} />
+                </Pressable>
+              )}
             </View>
-            <View style={{ flex: 1 }}>
-              <DateInput value={row.date} onChange={(v) => update(i, { date: v })} />
-            </View>
-            {isNew ? (
-              <View style={{ width: 24 }} />
-            ) : (
-              <Pressable onPress={() => remove(i)} hitSlop={10} accessibilityLabel={`Remove payment ${i + 1}`} style={{ width: 24, alignItems: "center" }}>
-                <Trash2 size={17} color={colors.critical} />
-              </Pressable>
-            )}
+            <ChoiceInput value={row.mode} options={modes} onChange={(v) => update(i, { mode: v === row.mode ? "" : v })} />
+            {row.amount.trim() !== "" && !row.mode ? <Text style={{ color: colors.critical, fontSize: 12.5 }}>Choose how this payment was made.</Text> : null}
           </View>
         );
       })}
