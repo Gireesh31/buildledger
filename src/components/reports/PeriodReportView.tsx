@@ -236,7 +236,7 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
               <span key="d" className="whitespace-nowrap">{formatDate(m.date)}</span>,
               m.material,
               m.unit,
-              formatNumber(m.quantity),
+              m.quantity === null ? "—" : formatNumber(m.quantity),
               m.unitPrice === null ? "—" : formatINR(m.unitPrice, true),
               m.paymentMode || "—",
               <PaymentStatusBadge key="s" status={m.status} />,

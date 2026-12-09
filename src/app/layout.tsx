@@ -8,7 +8,7 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import "./globals.css";
 
 // Source Sans 3 for body text and figures (clear at small sizes, carries ₹), Fraunces (a classic
-// old-style serif) for headings, IBM Plex Mono only for scanned bill text and codes.
+// old-style serif) for headings, IBM Plex Mono only for codes.
 // Only the latin files are preloaded. ₹ is in the much larger latin-ext files, so it comes from two tiny
 // one-character fonts (rupeeSans, rupeeFraunces) listed before them in globals.css.
 const sourceSans = Source_Sans_3({

@@ -1,7 +1,7 @@
 /** Each payment keeps its own mode, saved payments can't be changed, and a material's total can be typed. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { computeField, getCollection, isFieldInForm, isFieldRequired, isFilledIn, paymentRowsFor, paymentsText, readPaymentRows } from "@/lib/collections";
+import { choiceLabel, computeField, getCollection, isFieldInForm, isFieldRequired, isFilledIn, paymentRowsFor, paymentsText, readPaymentRows } from "@/lib/collections";
 import { parseRecord } from "@/lib/validation";
 
 const bill = { date: "2026-12-01", category: "cement", unit: "bag", quantity: "100", unitPrice: "400" };
@@ -80,5 +80,25 @@ test("materials: unit and price per unit are optional; the total is typed when t
   assert.equal(typed.values.unitPrice, undefined);
 
   const neither = await save({ unitPrice: "", paymentStatus: "paid", paymentMode: "cash" });
-  assert.ok(!neither.ok && /price per unit, or the total amount/.test(neither.error));
+  assert.ok(!neither.ok && /total amount, or the quantity and price per unit/.test(neither.error));
+});
+
+test("materials: a sub-category shows with the material, and quantity can be left out", async () => {
+  const def = getCollection("materials");
+  const wood = await save({ category: "wood", woodType: "teak", paymentStatus: "paid", paymentMode: "cash" });
+  assert.ok(wood.ok);
+  assert.equal(wood.values.woodType, "teak");
+  assert.equal(choiceLabel(def, def.fields.find((f) => f.name === "category")!, wood.values), "Wood / plywood: Teak");
+  // Only the chosen material's sub-category is kept.
+  const cement = await save({ woodType: "teak", paymentStatus: "paid", paymentMode: "cash" });
+  assert.ok(cement.ok);
+  assert.equal(cement.values.woodType, undefined);
+  assert.equal((await save({ category: "wood", woodType: "gold", paymentStatus: "paid", paymentMode: "cash" })).ok, false);
+
+  const noQuantity = await save({ category: "paint", paintType: "primer", quantity: "", unitPrice: "", totalAmount: "8,400", paymentStatus: "paid", paymentMode: "upi" });
+  assert.ok(noQuantity.ok, !noQuantity.ok ? noQuantity.error : "");
+  assert.equal(noQuantity.values.quantity, undefined);
+  assert.equal(noQuantity.values.amount, 8400);
+  const priceOnly = await save({ quantity: "", paymentStatus: "paid", paymentMode: "upi" });
+  assert.ok(!priceOnly.ok && /total amount, or the quantity and price per unit/.test(priceOnly.error));
 });

@@ -1,14 +1,13 @@
 import {
   ArrowRight,
   ArrowUpRight,
-  Camera,
   FileText,
   HardHat,
   IndianRupee,
   MapPin,
   Package,
-  ScanLine,
   Smartphone,
+  Wallet,
   TrendingUp,
   Truck,
   Users,
@@ -117,12 +116,12 @@ function SitePreview() {
       {/* Floating notes around the card */}
       <div className="animate-fade-up absolute -bottom-6 left-5 hidden sm:block xl:-left-10" style={stagger(8, 120)}>
         <div className="float-slow flex items-center gap-2.5 rounded-xl border border-foreground/10 bg-surface px-3.5 py-2.5 shadow-raised">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
-            <ScanLine className="h-4 w-4" aria-hidden />
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand">
+            <Wallet className="h-4 w-4" aria-hidden />
           </span>
           <div className="text-xs">
-            <p className="font-semibold">Bill scanned</p>
-            <p className="text-foreground/55">4 fields filled in</p>
+            <p className="font-semibold">2nd payment saved</p>
+            <p className="text-foreground/55">₹15,000 by cash</p>
           </div>
         </div>
       </div>
@@ -315,12 +314,11 @@ function Features() {
             ))}
           </div>
         </FeatureCard>
-        <FeatureCard icon={Camera} index={1} title="Scan the bill" body="Photograph a supplier's bill. Material, quantity, rate and date are read on your phone and filled in for you.">
-          <div className="relative mt-6 space-y-2 overflow-hidden rounded-xl border border-dashed border-foreground/15 p-4 font-mono text-[11px] text-foreground/60">
-            <div className="scan-line" aria-hidden />
-            <p className="flex justify-between"><span>OPC 53 GRADE</span><span>120 BAGS</span></p>
-            <p className="flex justify-between"><span>RATE</span><span>390.00</span></p>
-            <p className="flex justify-between font-semibold text-foreground/80"><span>TOTAL</span><span>46,800.00</span></p>
+        <FeatureCard icon={Wallet} index={1} title="Pay in parts" body="Paid a supplier half now and the rest next week? Each payment keeps its date and how it was paid, and the balance is always worked out.">
+          <div className="mt-6 space-y-2 rounded-xl border border-foreground/10 p-4 text-xs text-foreground/65">
+            <p className="flex justify-between"><span>1st payment · 2 Dec · UPI</span><span className="tabular-nums">₹20,000</span></p>
+            <p className="flex justify-between"><span>2nd payment · 9 Dec · Cash</span><span className="tabular-nums">₹15,000</span></p>
+            <p className="flex justify-between border-t border-foreground/10 pt-2 font-semibold text-critical"><span>Balance due</span><span className="tabular-nums">₹11,800</span></p>
           </div>
         </FeatureCard>
         <FeatureCard icon={Users} index={2} title="Labour & attendance" body="Mark daily attendance for masons and helpers, set fixed amounts for teams, and see exactly what is still owed.">
@@ -352,7 +350,7 @@ function Features() {
 
 const steps: { icon: LucideIcon; title: string; body: string }[] = [
   { icon: HardHat, title: "Add your site", body: "Name, location, built-up area in sq ft and the budget you're working to." },
-  { icon: IndianRupee, title: "Log as you go", body: "Materials, wages and machine hours the day they happen. Scan bills to save typing." },
+  { icon: IndianRupee, title: "Log as you go", body: "Materials, wages and machine hours the day they happen. Pick materials from pictures to save typing." },
   { icon: FileText, title: "Know where you stand", body: "Spent, owed and left, per project. Share a PDF with the owner whenever they ask." },
 ];
 

@@ -120,7 +120,7 @@ export default function Reports() {
       <Card title={`Material purchases (${report.materials.length})`}>
         {report.materials.length === 0 ? <Empty text="No material purchases in this period." /> : null}
         {report.materials.map((m, i) => (
-          <Line key={i} title={`${m.material} · ${formatNumber(m.quantity)} ${m.unit}`} sub={`${formatDate(m.date)}${m.unitPrice === null ? "" : ` · ${formatINR(m.unitPrice, true)} each`}${m.paymentMode ? ` · ${m.paymentMode}` : ""}`} amount={m.amount} status={m.status} balance={m.balance} />
+          <Line key={i} title={`${m.material}${m.quantity === null ? "" : ` · ${formatNumber(m.quantity)} ${m.unit}`}`} sub={`${formatDate(m.date)}${m.unitPrice === null ? "" : ` · ${formatINR(m.unitPrice, true)} each`}${m.paymentMode ? ` · ${m.paymentMode}` : ""}`} amount={m.amount} status={m.status} balance={m.balance} />
         ))}
       </Card>
       <Card title={`Workers & teams (${report.workers.length})`}>

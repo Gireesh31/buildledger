@@ -13,7 +13,7 @@ export function buildReportData(project: Project, records: Omit<LedgerInput, "pr
     date: entryDate(m),
     material: choiceLabel(getCollection("materials"), field("materials", "category"), m),
     unit: label("materials", "unit", m.unit),
-    quantity: Number(m.quantity) || 0,
+    quantity: m.quantity === undefined || m.quantity === "" ? null : Number(m.quantity) || 0,
     unitPrice: m.unitPrice === undefined || m.unitPrice === "" ? null : Number(m.unitPrice) || 0,
     amount: Number(m.amount) || 0,
     paymentMode: label("materials", "paymentMode", m.paymentMode),

@@ -11,7 +11,6 @@ import {
   isFieldInForm,
   isFieldRequired,
   isFilledIn,
-  blankPaymentRow,
   paymentModeLabel,
   type PaymentRow,
   paymentRowsFor,
@@ -134,6 +133,17 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
     setActive((current) => (current === index ? Math.max(0, index - 1) : current > index ? current - 1 : current));
   }
 
+  /** A picked picture double-tapped: its entry leaves the form (or, the only one, is cleared). */
+  function unpickItem(index: number) {
+    if (multiple && !record && items.length > 1) return removeItem(index);
+    // Editing: only the material is cleared, the rest of the saved entry stays.
+    const cleared = record
+      ? { ...items[index], [pickerDef?.choiceField ?? ""]: "", ...(pickerDef?.unitField && { [pickerDef.unitField]: "" }) }
+      : initialValues(def.fields, undefined, pickerBlank);
+    if (!record && def.dateField && items[index]?.[def.dateField]) cleared[def.dateField] = items[index][def.dateField];
+    updateItem(index, () => cleared);
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setPending(true);
@@ -188,6 +198,7 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
           onChange={(index, changes) => Object.entries(changes).forEach(([name, value]) => set(name, value, index))}
           onPick={pickItem}
           onRemove={multiple && !record && items.length > 1 ? removeItem : undefined}
+          onUnpick={unpickItem}
         />
       )}
 
@@ -416,19 +427,16 @@ function FieldInput({
  * the next payment, so every time a part-paid or due entry is edited there's a new box to fill in.
  */
 /**
- * Part payments: the ones saved before are shown locked (amount, date, how it was paid); only the new one is
- * typed, with its own date and payment mode. Typing an amount in the last row adds another empty row.
+ * Part payments: the ones saved before are shown locked (amount, date, how it was paid); only one new payment is
+ * typed, with its own date and payment mode. The next one gets its row when the entry is edited again.
  */
 function PaymentRowsInput({ value, status, modes, onChange }: { value: string; status: string; modes: readonly Option[]; onChange: (value: string) => void }) {
   const settled = status === "paid";
   const rows = readPaymentRows(value);
   const total = paymentsTotal(readPayments(value));
   const update = (index: number, change: Partial<PaymentRow>) => {
-    const next = rows.map((row, i) => (i === index ? { ...row, ...change } : row));
-    if (index === rows.length - 1 && change.amount) next.push(blankPaymentRow(todayISO()));
-    onChange(JSON.stringify(next));
+    onChange(JSON.stringify(rows.map((row, i) => (i === index ? { ...row, ...change } : row))));
   };
-  const remove = (index: number) => onChange(JSON.stringify(rows.filter((_, i) => i !== index)));
   const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
   return (
@@ -448,25 +456,14 @@ function PaymentRowsInput({ value, status, modes, onChange }: { value: string; s
             </p>
           );
         }
-        const isNew = index === rows.length - 1 && !row.amount;
         // Fully paid: just the payments made, no box for another one.
         if (settled && !row.amount) return null;
         return (
           <div key={index} className="flex flex-col gap-2 rounded-lg border border-brand/25 p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-foreground/60">
-                {ordinal(index + 1)} payment{isNew && index > 0 ? " (new)" : ""}
+                {ordinal(index + 1)} payment{index > 0 ? " (new)" : ""}
               </span>
-              {!isNew && (
-                <button
-                  type="button"
-                  onClick={() => remove(index)}
-                  aria-label={`Remove payment ${index + 1}`}
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-foreground/45 hover:bg-critical/10 hover:text-critical"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden />
-                </button>
-              )}
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="relative">

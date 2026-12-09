@@ -18,7 +18,7 @@ const sections = [
   { id: "summary", title: "In short" },
   { id: "collect", title: "What we collect" },
   { id: "use", title: "How we use it" },
-  { id: "scanning", title: "Bill scanning and PDFs" },
+  { id: "files", title: "Photos, files and PDFs" },
   { id: "sharing", title: "Who can see your data" },
   { id: "others", title: "Information about other people" },
   { id: "cookies", title: "Cookies" },
@@ -69,7 +69,7 @@ export default function PrivacyPage() {
               <ul>
                 <li>We store what you put into BuildLedger: your account details and the records for your sites.</li>
                 <li>We use it only to run the app for you and the people you invite. No ads, no selling data, no tracking or analytics.</li>
-                <li>Bills are read on your own device when you scan them. PDF reports are also made on your device.</li>
+                <li>PDF reports are made on your own device.</li>
                 <li>You can delete a project or your whole account from inside the app, and the data goes with it.</li>
               </ul>
             </Section>
@@ -106,14 +106,9 @@ export default function PrivacyPage() {
               <p>We don&apos;t use your data for advertising, we don&apos;t sell or rent it, and we don&apos;t build profiles of you.</p>
             </Section>
 
-            <Section id="scanning" title="Bill scanning and PDFs">
+            <Section id="files" title="Photos, files and PDFs">
               <p>
-                When you use <strong>Scan bill</strong>, the image is read by text-recognition software running in your own browser. The image is not sent to
-                us or to anyone else to be read. To do this, your browser downloads the recognition software and its English language data from a public
-                code delivery network (jsDelivr), the same way it loads parts of many websites.
-              </p>
-              <p>
-                If you attach the bill or photo to an entry, it is then uploaded and stored with that project, like any other file you add.
+                If you attach a photo of a bill or any other file to an entry, it is uploaded and stored with that project, like any other file you add.
               </p>
               <p>PDF reports are put together in your browser from data you can already see; downloading one doesn&apos;t send anything new to us.</p>
             </Section>

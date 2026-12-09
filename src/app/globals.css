@@ -326,26 +326,6 @@ body:has([data-hide-footer]) .site-footer {
   }
 }
 
-/* Scanner light sweeping down the sample bill. */
-.scan-line {
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 2.5rem;
-  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--brand) 16%, transparent) 85%, var(--brand) 100%);
-  opacity: 0.7;
-  animation: scan 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
-  pointer-events: none;
-}
-@keyframes scan {
-  from {
-    transform: translateY(-2.5rem);
-  }
-  to {
-    transform: translateY(5.5rem);
-  }
-}
-
 /* Closing call to action: a plain deep-green panel. */
 .cta-panel {
   background: var(--brand-strong);

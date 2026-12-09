@@ -152,7 +152,7 @@ export async function parseRecord(
     const raw = input[field.name];
     const empty = raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "");
     if (empty) {
-      if (field.filledBy && isFieldRequired(field, input)) return { ok: false, error: "Enter the price per unit, or the total amount." };
+      if (field.filledBy && isFieldRequired(field, input)) return { ok: false, error: "Enter the total amount, or the quantity and price per unit." };
       if (isFieldRequired(field, input)) return { ok: false, error: `${field.label} is required.` };
       continue;
     }

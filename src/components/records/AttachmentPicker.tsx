@@ -14,13 +14,10 @@ export function AttachmentPicker({
   kind,
   files,
   onChange,
-  onImageAdded,
 }: {
   kind: AttachmentKind;
   files: File[];
   onChange: (files: File[]) => void;
-  /** Called with the newly added file, e.g. to read a bill with OCR. */
-  onImageAdded?: (file: File) => void;
 }) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -31,7 +28,6 @@ export function AttachmentPicker({
     if (!list || list.length === 0) return;
     const added = Array.from(list);
     onChange([...files, ...added]);
-    onImageAdded?.(added[added.length - 1]);
   };
   const isBill = kind === "bill";
 
@@ -76,11 +72,8 @@ export function AttachmentPicker({
           }}
         />
       </div>
-      {isBill && files.length > 0 && !onImageAdded && (
+      {isBill && files.length > 0 && (
         <p className="text-xs text-foreground/60">Check the amount and bill number against the photo before saving.</p>
-      )}
-      {isBill && onImageAdded && files.length === 0 && (
-        <p className="text-xs text-foreground/60">Scan a printed bill and the form below fills in automatically.</p>
       )}
       {files.length > 0 && (
         <ul className="flex flex-wrap gap-2">

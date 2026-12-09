@@ -10,7 +10,6 @@ import {
   isFieldInForm,
   isFieldRequired,
   isFilledIn,
-  blankPaymentRow,
   paymentModeLabel,
   type PaymentRow,
   paymentRowsFor,
@@ -129,8 +128,11 @@ export function RecordForm({
   /** A picked item double-tapped: drop its entry, or clear the form when it's the only one. */
   function unpickItem(index: number) {
     if (many && items.length > 1) return removeItem(index);
-    const cleared = initialValues(def.fields, undefined, blank);
-    if (def.dateField && items[index]?.[def.dateField]) cleared[def.dateField] = items[index][def.dateField];
+    // Editing: only the material is cleared, the rest of the saved entry stays.
+    const cleared = record
+      ? { ...items[index], ...Object.fromEntries(blank.map((name) => [name, ""])) }
+      : initialValues(def.fields, undefined, blank);
+    if (!record && def.dateField && items[index]?.[def.dateField]) cleared[def.dateField] = items[index][def.dateField];
     setItems((list) => list.map((item, i) => (i === index ? cleared : item)));
   }
 
@@ -334,19 +336,16 @@ function paymentInOrder(fields: FieldDef[]): FieldDef[] {
  * the next payment, so every time a part-paid or due entry is edited there's a new box to fill in.
  */
 /**
- * Part payments: the ones saved before are shown locked (amount, date, how it was paid); only the new one is
- * typed, with its own date and payment mode. Typing an amount in the last row adds another empty row.
+ * Part payments: the ones saved before are shown locked (amount, date, how it was paid); only one new payment is
+ * typed, with its own date and payment mode. The next one gets its row when the entry is edited again.
  */
 function PaymentRowsInput({ value, status, modes, onChange }: { value: string; status: string; modes: readonly Option[]; onChange: (value: string) => void }) {
   const settled = status === "paid";
   const rows = readPaymentRows(value);
   const total = paymentsTotal(readPayments(value));
   const update = (index: number, change: Partial<PaymentRow>) => {
-    const next = rows.map((row, i) => (i === index ? { ...row, ...change } : row));
-    if (index === rows.length - 1 && change.amount) next.push(blankPaymentRow(todayISO()));
-    onChange(JSON.stringify(next));
+    onChange(JSON.stringify(rows.map((row, i) => (i === index ? { ...row, ...change } : row))));
   };
-  const remove = (index: number) => onChange(JSON.stringify(rows.filter((_, i) => i !== index)));
   const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
   return (
@@ -375,13 +374,12 @@ function PaymentRowsInput({ value, status, modes, onChange }: { value: string; s
             </View>
           );
         }
-        const isNew = i === rows.length - 1 && !row.amount;
         // Fully paid: just the payments made, no box for another one.
         if (settled && !row.amount) return null;
         return (
           <View key={i} style={{ gap: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.brand + "40", padding: 10 }}>
             <Text style={{ fontSize: 12.5, fontWeight: "600", color: colors.muted }}>
-              {ordinal(i + 1)} payment{isNew && i > 0 ? " (new)" : ""}
+              {ordinal(i + 1)} payment{i > 0 ? " (new)" : ""}
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <View style={{ flex: 1 }}>
@@ -390,13 +388,6 @@ function PaymentRowsInput({ value, status, modes, onChange }: { value: string; s
               <View style={{ flex: 1 }}>
                 <DateInput value={row.date} onChange={(v) => update(i, { date: v })} />
               </View>
-              {isNew ? (
-                <View style={{ width: 24 }} />
-              ) : (
-                <Pressable onPress={() => remove(i)} hitSlop={10} accessibilityLabel={`Remove payment ${i + 1}`} style={{ width: 24, alignItems: "center" }}>
-                  <Trash2 size={17} color={colors.critical} />
-                </Pressable>
-              )}
             </View>
             <ChoiceInput value={row.mode} options={modes} onChange={(v) => update(i, { mode: v === row.mode ? "" : v })} />
             {row.amount.trim() !== "" && !row.mode ? <Text style={{ color: colors.critical, fontSize: 12.5 }}>Choose how this payment was made.</Text> : null}

@@ -46,7 +46,7 @@ export async function sharePeriodReportPdf(report: PeriodReport, projectName: st
     table(
       "Material purchases",
       ["Date", "Material", "Unit", "Quantity", "Price per unit (₹)", "Payment mode", "Payment status", "Amount paid (₹)", "Total price (₹)", "Balance due (₹)"],
-      report.materials.map((m) => [formatDate(m.date), m.material, m.unit, formatNumber(m.quantity), m.unitPrice === null ? "-" : money(m.unitPrice), m.paymentMode || "-", status(m.status), m.paidAmount > 0 ? money(m.paidAmount) : "-", money(m.amount), m.balance > 0 ? money(m.balance) : "-"]),
+      report.materials.map((m) => [formatDate(m.date), m.material, m.unit, m.quantity === null ? "-" : formatNumber(m.quantity), m.unitPrice === null ? "-" : money(m.unitPrice), m.paymentMode || "-", status(m.status), m.paidAmount > 0 ? money(m.paidAmount) : "-", money(m.amount), m.balance > 0 ? money(m.balance) : "-"]),
       [3, 4, 7, 8, 9],
       ["Total", "", "", "", "", "", "", money(addMoney(report.materials.map((m) => m.paidAmount))), money(t.materials), money(addMoney(report.materials.map((m) => m.balance)))],
     ),

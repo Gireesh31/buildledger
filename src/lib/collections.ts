@@ -78,6 +78,29 @@ export const materialCategories = opts(
   ["other", "Other"],
 );
 
+/** The kinds within some materials, chosen after the material (e.g. Wood → Teak). */
+export const materialSubCategories = {
+  wood: opts(["teak", "Teak"], ["plywood", "Plywood"], ["sal", "Sal / hardwood"], ["pine", "Pine / softwood"], ["flush_door", "Flush door"], ["mdf", "MDF / laminate"], ["other", "Other"]),
+  electrical: opts(["wires", "Wires & cables"], ["switches", "Switches & sockets"], ["conduit", "Conduit pipes"], ["mcb", "MCB / DB box"], ["lights", "Lights & fans"], ["other", "Other"]),
+  plumbing: opts(["pvc", "PVC pipes"], ["cpvc", "CPVC pipes"], ["gi", "GI pipes"], ["fittings", "Fittings"], ["taps", "Taps & valves"], ["sanitary", "Sanitaryware"], ["tank", "Water tank"], ["other", "Other"]),
+  paint: opts(["interior", "Interior emulsion"], ["exterior", "Exterior emulsion"], ["primer", "Primer"], ["putty", "Wall putty"], ["enamel", "Enamel"], ["waterproofing", "Waterproofing"], ["other", "Other"]),
+  tiles: opts(["floor", "Floor tiles"], ["wall", "Wall tiles"], ["vitrified", "Vitrified tiles"], ["granite", "Granite"], ["marble", "Marble"], ["stone", "Kota / natural stone"], ["other", "Other"]),
+} as const;
+
+/** One optional "Sub-category" dropdown per material that has kinds, shown only once that material is chosen. */
+const subCategoryFields = (Object.keys(materialSubCategories) as (keyof typeof materialSubCategories)[]).map(
+  (category) =>
+    ({
+      name: `${category}Type`,
+      label: "Sub-category",
+      kind: "select",
+      options: materialSubCategories[category],
+      showIf: { field: "category", in: [category] },
+      hideInTable: true,
+      describes: "category",
+    }) as const,
+);
+
 export const materialUnits = opts(
   ["bag", "Bag"],
   ["kg", "Kg"],
@@ -219,8 +242,9 @@ export const collections = {
         hideInTable: true,
         describes: "category",
       },
+      ...subCategoryFields,
       { name: "unit", label: "Unit", kind: "select", options: materialUnits },
-      { name: "quantity", label: "Quantity", kind: "number", required: true },
+      { name: "quantity", label: "Quantity", kind: "number" },
       { name: "unitPrice", label: "Price per unit", kind: "money" },
       // Quantity × price per unit when the price is known; otherwise the bill's total, typed in.
       { name: "totalAmount", label: "Total amount", kind: "money", filledBy: ["quantity", "unitPrice"], hideInTable: true },
@@ -572,7 +596,9 @@ export function paymentsText(raw: unknown, money: (n: number) => string, day: (i
 export function choiceLabel(def: CollectionDef, field: FieldDef, record: Record<string, unknown>): string {
   const label = optionLabel(field, record[field.name]);
   const detail = def.fields.find((f) => f.describes === field.name && isFieldVisible(f, record) && record[f.name]);
-  return detail ? `${label}: ${String(record[detail.name])}` : label;
+  if (!detail) return label;
+  // A dropdown's label (Wood / plywood: Teak), or the typed name (Other: Waterproofing chemical).
+  return `${label}: ${detail.kind === "select" ? optionLabel(detail, record[detail.name]) : String(record[detail.name])}`;
 }
 
 /** Value of a calculated field from the visible inputs: product (hours × rate) or the fallback (full amount). */

@@ -23,7 +23,8 @@ export interface ReportData {
     date: string;
     material: string;
     unit: string;
-    quantity: number;
+    /** null when only the bill's total was entered. */
+    quantity: number | null;
     /** null when the bill's total was typed in without a price per unit. */
     unitPrice: number | null;
     /** "UPI", "Cash", …, or "" when not recorded. */
