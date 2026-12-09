@@ -39,7 +39,7 @@ export const customKinds: { value: CustomFieldKind; label: string }[] = [
   { value: "text", label: "Short text" },
   { value: "textarea", label: "Long text" },
   { value: "number", label: "Number" },
-  { value: "money", label: "Amount (₹)" },
+  { value: "money", label: "Amount (in the project’s currency)" },
   { value: "date", label: "Date" },
   { value: "select", label: "Choice list" },
 ];

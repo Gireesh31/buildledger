@@ -1,9 +1,10 @@
-import { ArrowRight, Images, IndianRupee, type LucideIcon, NotebookPen, Package, PiggyBank, ReceiptText, Ruler, Truck, Users, Wallet } from "lucide-react";
+import { ArrowRight, Images, type LucideIcon, NotebookPen, Package, PiggyBank, ReceiptText, Ruler, Truck, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { KeepFresh } from "@/components/layout/KeepFresh";
 import { BudgetMeter, Card, EmptyState, IconChip, stagger, StatTile, type Accent } from "@/components/ui/primitives";
 import { choiceLabel, getCollection, optionLabel } from "@/lib/collections";
-import { formatDate, formatINR, formatNumber } from "@/lib/format";
+import { moneyIcon } from "@/components/ui/money-icon";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
 import { requirePageAccess } from "@/lib/server/page-data";
 import { pageRecords } from "@/lib/server/page-cache";
@@ -25,6 +26,7 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
     pageRecords(projectId, ["dailyLogs"]),
   ]);
   const ledger = computeLedger({ project, ...records });
+  const money = (value: number | undefined) => formatMoney(value, project.currency);
 
   const recentMaterials = [...records.materials].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
   const latestLog = [...logs].sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
@@ -41,18 +43,18 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatTile
           index={0}
-          icon={IndianRupee}
+          icon={moneyIcon(project.currency)}
           accent="orange"
           label="Total spent"
-          value={formatINR(ledger.totalCost)}
-          hint={`Materials ${formatINR(ledger.materialTotal)} · Labour ${formatINR(ledger.labourCost)} · Transport ${formatINR(ledger.transportTotal)}`}
+          value={money(ledger.totalCost)}
+          hint={`Materials ${money(ledger.materialTotal)} · Labour ${money(ledger.labourCost)} · Transport ${money(ledger.transportTotal)}`}
         />
         <StatTile
           index={1}
           icon={PiggyBank}
           accent="green"
           label={ledger.remaining < 0 ? "Over budget by" : "Budget remaining"}
-          value={ledger.budget > 0 ? formatINR(Math.abs(ledger.remaining)) : "—"}
+          value={ledger.budget > 0 ? money(Math.abs(ledger.remaining)) : "—"}
           hint={
             ledger.budget > 0 ? (
               <BudgetMeter used={ledger.totalCost} budget={ledger.budget} />
@@ -68,16 +70,16 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
           icon={Ruler}
           accent="violet"
           label="Cost per sq ft"
-          value={ledger.costPerSqft !== null ? formatINR(ledger.costPerSqft) : "—"}
+          value={ledger.costPerSqft !== null ? money(ledger.costPerSqft) : "—"}
           hint={project.areaSqft ? `${formatNumber(project.areaSqft)} sq ft built-up` : "Add the built-up area in settings"}
         />
-        <StatTile index={3} icon={Wallet} accent="blue" label="Paid out" value={formatINR(ledger.paidTotal)} hint="Bills, workers and teams paid so far" />
+        <StatTile index={3} icon={Wallet} accent="blue" label="Paid out" value={money(ledger.paidTotal)} hint="Bills, workers and teams paid so far" />
         <StatTile
           index={4}
           icon={Users}
           accent="rose"
           label="Owed to workers"
-          value={formatINR(ledger.workerDueTotal)}
+          value={money(ledger.workerDueTotal)}
           hint="Wages and team amounts not yet paid"
           tone={ledger.workerDueTotal > 0 ? "critical" : undefined}
           href={`${base}/dues?show=workers`}
@@ -87,7 +89,7 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
           icon={ReceiptText}
           accent="rose"
           label="Unpaid bills"
-          value={formatINR(ledger.billsDue)}
+          value={money(ledger.billsDue)}
           hint={ledger.billsDueCount > 0 ? `${ledger.billsDueCount} bill${ledger.billsDueCount === 1 ? "" : "s"} not fully paid` : "No unpaid bills"}
           tone={ledger.billsDue > 0 ? "critical" : undefined}
           href={`${base}/dues?show=bills`}
@@ -126,7 +128,7 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 font-semibold tabular-nums">{formatINR(Number(m.amount ?? 0))}</span>
+                  <span className="shrink-0 font-semibold tabular-nums">{money(Number(m.amount ?? 0))}</span>
                 </li>
               ))}
             </ul>
@@ -177,7 +179,7 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
               <li key={c.key} className="animate-fade-up" style={stagger(i)}>
                 <div className="flex justify-between">
                   <span>{c.label}</span>
-                  <span className="font-medium tabular-nums">{formatINR(c.amount)}</span>
+                  <span className="font-medium tabular-nums">{money(c.amount)}</span>
                 </div>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-foreground/[0.07]">
                   <div className="h-full rounded-full bg-brand" style={{ width: `${(c.amount / maxCategory) * 100}%` }} />

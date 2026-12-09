@@ -1,11 +1,13 @@
 "use client";
 
-import { CalendarDays, ChevronLeft, ChevronRight, FileDown, IndianRupee, Loader2, Package, ReceiptText, Truck, Users, Wallet } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, FileDown, Loader2, Package, ReceiptText, Truck, Users, Wallet } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { ExportPdfButtons } from "@/components/reports/ExportPdfButtons";
 import { PaymentStatusBadge } from "@/components/ui/PaymentStatusBadge";
 import { buttonClass, EmptyState, inputClass, StatTile } from "@/components/ui/primitives";
-import { formatDate, formatINR, formatNumber, todayISO } from "@/lib/format";
+import { formatDate, formatNumber, todayISO } from "@/lib/format";
+import { useCurrency, useMoney } from "@/components/projects/CurrencyProvider";
+import { moneyIcon } from "@/components/ui/money-icon";
 import { addMoney } from "@/lib/ledger";
 import { buildPeriodReport, type PeriodMode, type ReportData } from "@/lib/period-report";
 
@@ -50,6 +52,8 @@ function shift(mode: PeriodMode, date: string, step: -1 | 1) {
 }
 
 export function PeriodReportView({ data, projectId, projectName }: { data: ReportData; projectId: string; projectName: string }) {
+  const currency = useCurrency();
+  const money = useMoney();
   // Opens on the whole project so far, so every saved entry shows (as on the Materials page).
   const [mode, setMode] = useState<PeriodMode>("total");
   const [date, setDate] = useState(todayISO);
@@ -73,7 +77,7 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
     try {
       const { downloadPeriodReportPdf } = await import("@/lib/pdf");
       const pdfReport = pdfMode === mode && pdfDate === reportDate ? report : buildPeriodReport(data, pdfMode, pdfDate, todayISO(), endDate);
-      await downloadPeriodReportPdf(pdfReport, projectName, periodLabel(pdfMode, pdfReport.from, pdfReport.to));
+      await downloadPeriodReportPdf(pdfReport, projectName, periodLabel(pdfMode, pdfReport.from, pdfReport.to), currency);
     } catch {
       setError("Couldn't create the PDF. Please try again.");
     } finally {
@@ -201,17 +205,17 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
         </div>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile index={0} icon={Package} accent="amber" label="Materials" value={formatINR(t.materials)} />
-          <StatTile index={1} icon={Users} accent="green" label="Labour" value={formatINR(t.labour)} />
-          <StatTile index={2} icon={Truck} accent="violet" label="Transport" value={formatINR(t.transport)} />
-          <StatTile index={3} icon={IndianRupee} accent="orange" label="Total spent" value={formatINR(t.spent)} />
-          <StatTile index={4} icon={Wallet} accent="blue" label="Paid out" value={formatINR(t.paid)} />
+          <StatTile index={0} icon={Package} accent="amber" label="Materials" value={money(t.materials)} />
+          <StatTile index={1} icon={Users} accent="green" label="Labour" value={money(t.labour)} />
+          <StatTile index={2} icon={Truck} accent="violet" label="Transport" value={money(t.transport)} />
+          <StatTile index={3} icon={moneyIcon(currency)} accent="orange" label="Total spent" value={money(t.spent)} />
+          <StatTile index={4} icon={Wallet} accent="blue" label="Paid out" value={money(t.paid)} />
           <StatTile
             index={5}
             icon={Users}
             accent="rose"
             label="Owed to workers"
-            value={formatINR(t.due)}
+            value={money(t.due)}
             hint={`as of ${formatDate(report.duesAsOf)}`}
             tone={t.due > 0 ? "critical" : undefined}
           />
@@ -220,7 +224,7 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
             icon={ReceiptText}
             accent="rose"
             label="Unpaid bills"
-            value={formatINR(t.billsDue)}
+            value={money(t.billsDue)}
             hint={mode === "total" ? undefined : "On bills from this period"}
             tone={t.billsDue > 0 ? "critical" : undefined}
           />
@@ -237,12 +241,12 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
               m.material,
               m.unit,
               formatNumber(m.quantity),
-              formatINR(m.unitPrice, true),
+              money(m.unitPrice, true),
               m.paymentMode || "—",
               <PaymentStatusBadge key="s" status={m.status} />,
-              m.paidAmount > 0 ? formatINR(m.paidAmount, true) : "—",
-              formatINR(m.amount, true),
-              m.balance > 0 ? <span key="b" className="font-medium text-critical">{formatINR(m.balance, true)}</span> : "—",
+              m.paidAmount > 0 ? money(m.paidAmount, true) : "—",
+              money(m.amount, true),
+              m.balance > 0 ? <span key="b" className="font-medium text-critical">{money(m.balance, true)}</span> : "—",
             ])}
             foot={[
               "Total",
@@ -252,9 +256,9 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
               "",
               "",
               "",
-              formatINR(addMoney(report.materials.map((m) => m.paidAmount)), true),
-              formatINR(t.materials, true),
-              formatINR(addMoney(report.materials.map((m) => m.balance)), true),
+              money(addMoney(report.materials.map((m) => m.paidAmount)), true),
+              money(t.materials, true),
+              money(addMoney(report.materials.map((m) => m.balance)), true),
             ]}
           />
         </Section>
@@ -270,15 +274,15 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
               w.isTeam ? "Team" : "Worker",
               w.name,
               w.trade,
-              w.isTeam ? "—" : formatINR(w.dailyWage, true),
-              w.isTeam ? formatINR(w.amount, true) : "—",
-              w.amountPaid > 0 ? formatINR(w.amountPaid, true) : "—",
+              w.isTeam ? "—" : money(w.dailyWage, true),
+              w.isTeam ? money(w.amount, true) : "—",
+              w.amountPaid > 0 ? money(w.amountPaid, true) : "—",
               w.paymentMode || "—",
               <PaymentStatusBadge key="s" status={w.status} />,
               w.due > 0 ? (
-                <span key="due" className="font-medium text-critical">{formatINR(w.due, true)}</span>
+                <span key="due" className="font-medium text-critical">{money(w.due, true)}</span>
               ) : w.due < 0 ? (
-                `${formatINR(-w.due, true)} advance`
+                `${money(-w.due, true)} advance`
               ) : (
                 "Paid"
               ),
@@ -289,11 +293,11 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
               "",
               "",
               "",
-              formatINR(addMoney(report.workers.map((w) => (w.isTeam ? w.amount : 0))), true),
-              formatINR(addMoney(report.workers.map((w) => w.amountPaid)), true),
+              money(addMoney(report.workers.map((w) => (w.isTeam ? w.amount : 0))), true),
+              money(addMoney(report.workers.map((w) => w.amountPaid)), true),
               "",
               "",
-              formatINR(addMoney(report.workers.map((w) => Math.max(0, w.due))), true),
+              money(addMoney(report.workers.map((w) => Math.max(0, w.due))), true),
             ]}
           />
         </Section>
@@ -302,8 +306,8 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
           <Table
             head={["Date", "Worker / team", "Details", "Amount"]}
             right={[3]}
-            rows={report.labour.map((l) => [formatDate(l.date), l.name, l.detail, formatINR(l.amount, true)])}
-            foot={["Total", "", "", formatINR(t.labour, true)]}
+            rows={report.labour.map((l) => [formatDate(l.date), l.name, l.detail, money(l.amount, true)])}
+            foot={["Total", "", "", money(t.labour, true)]}
           />
         </Section>
 
@@ -319,12 +323,12 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
               v.transportName || "—",
               v.hours !== null ? "Per hour" : "Full amount",
               v.hours !== null ? formatNumber(v.hours) : "—",
-              v.ratePerHour !== null ? formatINR(v.ratePerHour, true) : "—",
+              v.ratePerHour !== null ? money(v.ratePerHour, true) : "—",
               v.paymentMode || "—",
               <PaymentStatusBadge key="s" status={v.status} />,
-              v.paidAmount > 0 ? formatINR(v.paidAmount, true) : "—",
-              formatINR(v.amount, true),
-              v.balance > 0 ? <span key="b" className="font-medium text-critical">{formatINR(v.balance, true)}</span> : "—",
+              v.paidAmount > 0 ? money(v.paidAmount, true) : "—",
+              money(v.amount, true),
+              v.balance > 0 ? <span key="b" className="font-medium text-critical">{money(v.balance, true)}</span> : "—",
             ])}
             foot={[
               "Total",
@@ -335,9 +339,9 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
               "",
               "",
               "",
-              formatINR(addMoney(report.transport.map((v) => v.paidAmount)), true),
-              formatINR(t.transport, true),
-              formatINR(addMoney(report.transport.map((v) => v.balance)), true),
+              money(addMoney(report.transport.map((v) => v.paidAmount)), true),
+              money(t.transport, true),
+              money(addMoney(report.transport.map((v) => v.balance)), true),
             ]}
           />
         </Section>
@@ -346,8 +350,8 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
           <Table
             head={["Date", "Paid for", "Type", "Amount"]}
             right={[3]}
-            rows={report.payments.map((p) => [formatDate(p.date), p.payee, p.kind, formatINR(p.amount, true)])}
-            foot={["Total", "", "", formatINR(t.paid, true)]}
+            rows={report.payments.map((p) => [formatDate(p.date), p.payee, p.kind, money(p.amount, true)])}
+            foot={["Total", "", "", money(t.paid, true)]}
           />
         </Section>
 
@@ -359,13 +363,13 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
               d.name,
               d.kind,
               d.lastWorked ? formatDate(d.lastWorked) : "—",
-              formatINR(d.earned, true),
-              formatINR(d.paid, true),
+              money(d.earned, true),
+              money(d.paid, true),
               <span key="due" className="font-semibold text-critical">
-                {formatINR(d.due, true)}
+                {money(d.due, true)}
               </span>,
             ])}
-            foot={["Total", "", "", "", "", formatINR(t.due, true)]}
+            foot={["Total", "", "", "", "", money(t.due, true)]}
           />
         </Section>
       </div>

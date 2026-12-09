@@ -1,18 +1,30 @@
 /**
  * PDF documents built in the browser with jsPDF: the period report and plain table exports.
- * jsPDF's built-in fonts have no ₹ glyph, so money columns say "(Rs.)" in the heading and the
- * cells hold plain amounts with two decimals, which keeps the digits lined up.
+ * jsPDF's built-in fonts have no ₹ glyph (nor many other currency signs), so money columns name the
+ * currency in the heading ("(Rs.)" for rupees, "(USD)" and so on for others) and the cells hold plain
+ * amounts with two decimals, which keeps the digits lined up.
  */
-import { formatDate } from "@/lib/format";
+import { getCurrency } from "@/lib/currency";
+import { formatDate, formatMoneyDigits } from "@/lib/format";
 import { addMoney } from "@/lib/ledger";
 import { PAYMENT_STATUS_LABEL, type PeriodReport } from "@/lib/period-report";
 
 const status = (value: string) => PAYMENT_STATUS_LABEL[value] ?? "-";
 
-/** An amount for a money column (its heading says "(Rs.)"): Indian grouping, always two decimals. */
-export const money = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-/** An amount inside running text, where there's no column heading to carry the unit. */
-export const rs = (n: number) => `Rs. ${money(n)}`;
+/**
+ * Money for a project's PDFs. `unit` goes in column headings ("Amount (Rs.)"); `money` is an amount for
+ * such a column, grouped for the currency with all its decimals; `rs` is an amount inside running
+ * text, where there's no heading to carry the unit.
+ */
+export function pdfMoney(currencyCode?: string) {
+  const { code } = getCurrency(currencyCode);
+  const unit = code === "INR" ? "Rs." : code;
+  const money = (n: number) => formatMoneyDigits(n, code);
+  return { unit, money, rs: (n: number) => `${unit} ${money(n)}` };
+}
+
+/** Rupee amounts, for callers that don't know a project's currency. */
+export const { money, rs } = pdfMoney("INR");
 const num = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const slug = (s: string) => s.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "project";
 
@@ -96,13 +108,14 @@ async function createDocument(title: string, subtitle: string, orientation: "por
 
 const MODE_NAME = { day: "Daily", week: "Weekly", month: "Monthly", total: "Day 1 to today", custom: "Custom dates" } as const;
 
-export async function buildPeriodReportPdf(report: PeriodReport, projectName: string, periodLabel: string) {
+export async function buildPeriodReportPdf(report: PeriodReport, projectName: string, periodLabel: string, currency?: string) {
+  const { money, unit } = pdfMoney(currency);
   // Landscape, so the material table can show the same columns as the Materials page.
   const pdf = await createDocument(`${MODE_NAME[report.mode]} report - ${projectName}`, periodLabel, "landscape");
   const t = report.totals;
 
   pdf.table(
-    ["Summary", "Amount (Rs.)"],
+    ["Summary", `Amount (${unit})`],
     [
       ["Material purchases", money(t.materials)],
       ["Labour (workers & teams)", money(t.labour)],
@@ -119,7 +132,7 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
   if (report.materials.length === 0) pdf.note("No material purchases in this period.");
   else
     pdf.table(
-      ["Date", "Material", "Unit", "Quantity", "Price per unit (Rs.)", "Payment mode", "Payment status", "Amount paid (Rs.)", "Total price (Rs.)", "Balance due (Rs.)"],
+      ["Date", "Material", "Unit", "Quantity", `Price per unit (${unit})`, "Payment mode", "Payment status", `Amount paid (${unit})`, `Total price (${unit})`, `Balance due (${unit})`],
       report.materials.map((m) => [
         formatDate(m.date),
         m.material,
@@ -141,7 +154,7 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
   if (report.workers.length === 0) pdf.note("No workers or teams added in this period.");
   else
     pdf.table(
-      ["Date", "Type", "Name", "Trade", "Daily wage (Rs.)", "Team amount (Rs.)", "Amount paid (Rs.)", "Payment mode", "Payment status", "Due (Rs.)"],
+      ["Date", "Type", "Name", "Trade", `Daily wage (${unit})`, `Team amount (${unit})`, `Amount paid (${unit})`, "Payment mode", "Payment status", `Due (${unit})`],
       report.workers.map((w) => [
         formatDate(w.date),
         w.isTeam ? "Team" : "Worker",
@@ -173,7 +186,7 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
   if (report.labour.length === 0) pdf.note("No attendance or team work in this period.");
   else
     pdf.table(
-      ["Date", "Worker / team", "Details", "Amount (Rs.)"],
+      ["Date", "Worker / team", "Details", `Amount (${unit})`],
       report.labour.map((l) => [formatDate(l.date), l.name, l.detail, money(l.amount)]),
       3,
       ["Total", "", "", money(t.labour)],
@@ -184,7 +197,7 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
   else
     // Same columns as the Transport page list.
     pdf.table(
-      ["Date", "Vehicle", "Name of the transport", "Charged", "Hours", "Rate per hour (Rs.)", "Payment mode", "Payment status", "Amount paid (Rs.)", "Total (Rs.)", "Balance due (Rs.)"],
+      ["Date", "Vehicle", "Name of the transport", "Charged", "Hours", `Rate per hour (${unit})`, "Payment mode", "Payment status", `Amount paid (${unit})`, `Total (${unit})`, `Balance due (${unit})`],
       report.transport.map((v) => [
         formatDate(v.date),
         v.vehicle,
@@ -218,7 +231,7 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
   if (report.payments.length === 0) pdf.note("Nothing paid in this period.");
   else
     pdf.table(
-      ["Date", "Paid for", "Type", "Amount (Rs.)"],
+      ["Date", "Paid for", "Type", `Amount (${unit})`],
       report.payments.map((p) => [formatDate(p.date), p.payee, p.kind, money(p.amount)]),
       3,
       ["Total", "", "", money(t.paid)],
@@ -228,7 +241,7 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
   if (report.dues.length === 0) pdf.note("Nothing owed. All workers and teams are settled.");
   else
     pdf.table(
-      ["Worker / team", "Type", "Last worked", "Earned (Rs.)", "Paid (Rs.)", "Due (Rs.)"],
+      ["Worker / team", "Type", "Last worked", `Earned (${unit})`, `Paid (${unit})`, `Due (${unit})`],
       report.dues.map((d) => [d.name, d.kind, d.lastWorked ? formatDate(d.lastWorked) : "-", money(d.earned), money(d.paid), money(d.due)]),
       3,
       ["Total", "", "", "", "", money(t.due)],
@@ -237,8 +250,8 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
   return { pdf, fileName: `${slug(projectName)}-${report.mode === "total" ? "day-1-to-today" : report.mode}-report-${report.from}${report.to !== report.from ? `-to-${report.to}` : ""}.pdf` };
 }
 
-export async function downloadPeriodReportPdf(report: PeriodReport, projectName: string, periodLabel: string) {
-  const { pdf, fileName } = await buildPeriodReportPdf(report, projectName, periodLabel);
+export async function downloadPeriodReportPdf(report: PeriodReport, projectName: string, periodLabel: string, currency?: string) {
+  const { pdf, fileName } = await buildPeriodReportPdf(report, projectName, periodLabel, currency);
   pdf.save(fileName);
 }
 

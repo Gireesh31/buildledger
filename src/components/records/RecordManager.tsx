@@ -7,7 +7,8 @@ import { PaymentStatusBadge } from "@/components/ui/PaymentStatusBadge";
 import { buttonClass, EmptyState, inputClass } from "@/components/ui/primitives";
 import { paymentsText, choiceLabel, getCollection, type CollectionName, type FieldDef, type Option } from "@/lib/collections";
 import type { CatalogName } from "@/lib/catalogs";
-import { formatDate, formatINR, formatNumber } from "@/lib/format";
+import { useMoney } from "@/components/projects/CurrencyProvider";
+import { formatDate, formatNumber } from "@/lib/format";
 import type { Attachment, AttachmentKind, LedgerRecord } from "@/lib/types";
 import { RecordForm } from "./RecordForm";
 
@@ -60,6 +61,7 @@ export function RecordManager({
   emptyText,
   extraColumns = [],
 }: RecordManagerProps) {
+  const money = useMoney();
   const def = getCollection(collection);
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
@@ -94,13 +96,13 @@ export function RecordManager({
     if (value === undefined || value === "") return "—";
     switch (field.kind) {
       case "money":
-        return formatINR(Number(value), true);
+        return money(Number(value), true);
       case "number":
         return formatNumber(Number(value));
       case "date":
         return formatDate(String(value));
       case "payments":
-        return paymentsText(value, (n) => formatINR(n), formatDate);
+        return paymentsText(value, (n) => money(n), formatDate);
       case "select":
       case "radio":
         return choiceLabel(def, field, record);
@@ -338,7 +340,7 @@ export function RecordManager({
           {moneyField && visible.length > 0 && (
             <li className="flex items-center justify-between rounded-xl bg-brand px-4 py-3 font-semibold text-white">
               <span>{query ? "Total (filtered)" : "Total"}</span>
-              <span className="tabular-nums">{formatINR(total, true)}</span>
+              <span className="tabular-nums">{money(total, true)}</span>
             </li>
           )}
         </ul>
@@ -422,7 +424,7 @@ export function RecordManager({
                 <tr>
                   {columns.map((field, i) => (
                     <td key={field.name} className={`px-3 py-2 ${field.name === "amount" ? "text-right tabular-nums" : ""}`}>
-                      {field.name === "amount" ? formatINR(total, true) : i === 0 ? (query ? "Total (filtered)" : "Total") : ""}
+                      {field.name === "amount" ? money(total, true) : i === 0 ? (query ? "Total (filtered)" : "Total") : ""}
                     </td>
                   ))}
                   {extraColumns.map((column) => (

@@ -2,6 +2,8 @@ import { File, Paths } from "expo-file-system";
 import { useFocusEffect, useGlobalSearchParams, useLocalSearchParams } from "expo-router";
 import { createContext, useCallback, useContext, useRef, useState, useSyncExternalStore } from "react";
 import type { CollectionName } from "@/lib/collections";
+import { getCurrency } from "@/lib/currency";
+import { formatMoney } from "@/lib/format";
 import type { LEDGER_COLLECTIONS } from "@/lib/ledger";
 import type { LedgerRecord, Project, ProjectRole } from "@/lib/types";
 import { api, errorMessage } from "./api";
@@ -217,6 +219,22 @@ export function useHome() {
   });
   const projects = home?.ids.flatMap((id) => getCached<ProjectData>(projectKey(id)) ?? []);
   return { projects, ...state };
+}
+
+/** The open project's currency code, from the saved copy (rupees until it has loaded). */
+export function useProjectCurrency(): string | undefined {
+  return useCached<ProjectData>(projectKey(useProjectId()))?.project.currency;
+}
+
+/** Formats amounts in the open project's currency: money(1200) → "₹1,200", money(12.5, true) → "₹12.50". */
+export function useMoney(): (value: number | undefined, precise?: boolean) => string {
+  const currency = useProjectCurrency();
+  return (value, precise = false) => formatMoney(value, currency, precise);
+}
+
+/** The symbol for amount boxes in the open project ("₹", "$", "AED"). */
+export function useCurrencySymbol(): string {
+  return getCurrency(useProjectCurrency()).symbol;
 }
 
 export const loadProject = (projectId: string) => api<ProjectWithRole>(`/api/projects/${projectId}`);

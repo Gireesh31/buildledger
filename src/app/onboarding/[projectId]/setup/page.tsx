@@ -16,7 +16,7 @@ export default async function ProjectSetupPage({ params }: PageProps<"/onboardin
       </div>
       <ProjectForm
         project={project}
-        fields={["budget", "areaSqft", "startDate", "endDate", "status"]}
+        fields={["currency", "budget", "areaSqft", "startDate", "endDate", "status"]}
         submitLabel="Continue"
         redirectTo="/onboarding/:id/invite"
       />

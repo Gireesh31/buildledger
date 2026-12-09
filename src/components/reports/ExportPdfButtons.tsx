@@ -2,6 +2,7 @@
 
 import { FileDown, Loader2 } from "lucide-react";
 import { useState } from "react";
+import { useCurrency } from "@/components/projects/CurrencyProvider";
 import { buttonClass } from "@/components/ui/primitives";
 import type { CollectionName } from "@/lib/collections";
 
@@ -44,6 +45,7 @@ export function ExportPdfButton({
   /** Only entries dated in this period. */
   period?: Period;
 }) {
+  const currency = useCurrency();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
 
@@ -52,7 +54,7 @@ export function ExportPdfButton({
     setError(false);
     try {
       const { downloadCollectionPdf } = await import("@/lib/export-pdf");
-      await downloadCollectionPdf(projectId, projectName, collection, title, period);
+      await downloadCollectionPdf(projectId, projectName, collection, title, period, currency);
     } catch {
       setError(true);
     } finally {

@@ -43,7 +43,7 @@ export default function LoginScreen() {
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 20, paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20, gap: 22 }} keyboardShouldPersistTaps="handled">
           <FadeIn>
             <Brand light />
-            <Text style={{ textAlign: "center", color: "rgba(255,255,255,0.72)", marginTop: 10 }}>Track every rupee on your construction sites.</Text>
+            <Text style={{ textAlign: "center", color: "rgba(255,255,255,0.72)", marginTop: 10 }}>Track every expense on your construction sites.</Text>
           </FadeIn>
           <FadeIn delay={120}>
           <Card style={{ boxShadow: "0 2px 4px rgba(22,22,26,0.06), 0 24px 48px -20px rgba(22,22,26,0.35)", padding: 22 }}>

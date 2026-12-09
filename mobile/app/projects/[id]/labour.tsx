@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { Text } from "../../../src/text";
 import { getCollection, isTeam, optionLabel } from "@/lib/collections";
-import { formatINR, formatNumber, todayISO } from "@/lib/format";
+import { formatNumber, todayISO } from "@/lib/format";
 import { computeLedger } from "@/lib/ledger";
 import type { LedgerRecord, Project } from "@/lib/types";
 import { api, errorMessage } from "../../../src/api";
-import { useProjectData, useProjectId } from "../../../src/data";
+import { useMoney, useProjectData, useProjectId } from "../../../src/data";
 import { EntryPage } from "../../../src/EntryPage";
 import { DateInput } from "../../../src/inputs";
 import { colors } from "../../../src/theme";
@@ -19,6 +19,7 @@ const duesOf = (workers: LedgerRecord[], attendance: LedgerRecord[]) =>
 const NONE: LedgerRecord[] = [];
 
 export default function Labour() {
+  const money = useMoney();
   const id = useProjectId();
   const { data, reload } = useProjectData(id);
   const attendance = data?.records.attendance ?? NONE;
@@ -33,7 +34,7 @@ export default function Labour() {
           values: Object.fromEntries(
             duesOf(workers, attendance).workerDues.map((w) => [
               w.id,
-              w.due > 0 ? { text: formatINR(w.due), critical: true } : { text: w.due < 0 ? `${formatINR(-w.due)} advance` : "Paid" },
+              w.due > 0 ? { text: money(w.due), critical: true } : { text: w.due < 0 ? `${money(-w.due)} advance` : "Paid" },
             ]),
           ),
         },
@@ -56,6 +57,7 @@ const STATUSES = [
 
 /** Mark one day's attendance for the individual workers (teams are paid a fixed amount). */
 function AttendanceSheet({ projectId, workers, attendance, onSaved }: { projectId: string; workers: LedgerRecord[]; attendance: LedgerRecord[]; onSaved: () => void }) {
+  const money = useMoney();
   const [date, setDate] = useState(todayISO());
   const [marks, setMarks] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -93,7 +95,7 @@ function AttendanceSheet({ projectId, workers, attendance, onSaved }: { projectI
           {workers.map((w) => (
             <View key={w.id} style={{ gap: 6, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 }}>
               <Text style={{ fontWeight: "600", color: colors.text }}>
-                {String(w.name)} <Text style={{ color: colors.muted, fontWeight: "400" }}>· {optionLabel(getCollection("workers").fields.find((f) => f.name === "trade")!, w.trade)} · {formatINR(Number(w.dailyWage) || 0)}/day</Text>
+                {String(w.name)} <Text style={{ color: colors.muted, fontWeight: "400" }}>· {optionLabel(getCollection("workers").fields.find((f) => f.name === "trade")!, w.trade)} · {money(Number(w.dailyWage) || 0)}/day</Text>
               </Text>
               <View style={{ flexDirection: "row", gap: 8 }}>
                 {STATUSES.map((s) => (
@@ -110,19 +112,20 @@ function AttendanceSheet({ projectId, workers, attendance, onSaved }: { projectI
 }
 
 function Dues({ workers, attendance }: { workers: LedgerRecord[]; attendance: LedgerRecord[] }) {
+  const money = useMoney();
   const { workerDues, labourCost } = duesOf(workers, attendance);
   if (workerDues.length === 0) return null;
   return (
-    <Card title={`Wages and dues · total labour ${formatINR(labourCost)}`}>
+    <Card title={`Wages and dues · total labour ${money(labourCost)}`}>
       {workerDues.map((w) => (
         <View key={w.id} style={{ flexDirection: "row", justifyContent: "space-between", gap: 10, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8 }}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: "600", color: colors.text }}>{w.name}</Text>
             <Text style={{ fontSize: 12, color: colors.muted }}>
-              {w.isTeam ? "Team" : `${formatNumber(w.days)} days`} · earned {formatINR(w.earned)} · paid {formatINR(w.paid)}
+              {w.isTeam ? "Team" : `${formatNumber(w.days)} days`} · earned {money(w.earned)} · paid {money(w.paid)}
             </Text>
           </View>
-          <Text style={{ fontWeight: "700", color: w.due > 0 ? colors.critical : colors.text }}>{w.due < 0 ? `${formatINR(-w.due)} advance` : formatINR(w.due)}</Text>
+          <Text style={{ fontWeight: "700", color: w.due > 0 ? colors.critical : colors.text }}>{w.due < 0 ? `${money(-w.due)} advance` : money(w.due)}</Text>
         </View>
       ))}
     </Card>

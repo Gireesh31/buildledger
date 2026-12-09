@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { HeroSkyline } from "@/components/landing/HeroSkyline";
 import { AppConfigSync } from "@/components/layout/AppConfigSync";
 import { AppHeader } from "@/components/layout/AppHeader";
+import { CurrencyProvider } from "@/components/projects/CurrencyProvider";
 import { ProjectTabs } from "@/components/projects/ProjectTabs";
 import { applyAppConfig } from "@/lib/app-config";
 import { pageAccess } from "@/lib/server/page-cache";
@@ -84,7 +85,9 @@ async function ProjectShell({ params, children }: { params: Promise<{ projectId:
           <ProjectTabs projectId={project.id} features={config.features} />
         </div>
       </div>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+        <CurrencyProvider currency={project.currency}>{children}</CurrencyProvider>
+      </main>
     </>
   );
 }

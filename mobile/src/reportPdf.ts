@@ -1,15 +1,19 @@
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { choiceLabel, getCollection, isFieldVisible, paymentsText, type CollectionName, type FieldDef } from "@/lib/collections";
-import { formatDate, formatNumber } from "@/lib/format";
+import { getCurrency } from "@/lib/currency";
+import { formatDate, formatMoneyDigits, formatNumber } from "@/lib/format";
 import { addMoney, balanceDue, billPaid } from "@/lib/ledger";
 import { PAYMENT_STATUS_LABEL, type PeriodReport } from "@/lib/period-report";
 import type { LedgerRecord } from "@/lib/types";
 import { loadRecords } from "./data";
 
 const MODE_NAME = { day: "Daily", week: "Weekly", month: "Monthly", total: "Day 1 to today", custom: "Custom dates" } as const;
-/** Money column cells: the heading says "(₹)", so the cells are plain amounts that line up. */
-const money = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/**
+ * A project's money columns: the heading names the currency (`(${symbol})`, "($)"), so the cells are plain
+ * amounts that line up, grouped the currency's way.
+ */
+const moneyFor = (currency?: string) => ({ symbol: getCurrency(currency).symbol, money: (n: number) => formatMoneyDigits(n, currency) });
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const status = (s: string) => PAYMENT_STATUS_LABEL[s] ?? "-";
 
@@ -26,12 +30,13 @@ function table(title: string, head: string[], rows: string[][], right: number[],
 }
 
 /** The same report as the website's PDF (same sections and columns), shared from the phone. */
-export async function sharePeriodReportPdf(report: PeriodReport, projectName: string, periodLabel: string) {
+export async function sharePeriodReportPdf(report: PeriodReport, projectName: string, periodLabel: string, currency?: string) {
+  const { money, symbol } = moneyFor(currency);
   const t = report.totals;
   const body = [
     table(
       "Summary",
-      ["", "Amount (₹)"],
+      ["", `Amount (${symbol})`],
       [
         ["Material purchases", money(t.materials)],
         ["Labour (workers & teams)", money(t.labour)],
@@ -45,14 +50,14 @@ export async function sharePeriodReportPdf(report: PeriodReport, projectName: st
     ),
     table(
       "Material purchases",
-      ["Date", "Material", "Unit", "Quantity", "Price per unit (₹)", "Payment mode", "Payment status", "Amount paid (₹)", "Total price (₹)", "Balance due (₹)"],
+      ["Date", "Material", "Unit", "Quantity", `Price per unit (${symbol})`, "Payment mode", "Payment status", `Amount paid (${symbol})`, `Total price (${symbol})`, `Balance due (${symbol})`],
       report.materials.map((m) => [formatDate(m.date), m.material, m.unit, formatNumber(m.quantity), money(m.unitPrice), m.paymentMode || "-", status(m.status), m.paidAmount > 0 ? money(m.paidAmount) : "-", money(m.amount), m.balance > 0 ? money(m.balance) : "-"]),
       [3, 4, 7, 8, 9],
       ["Total", "", "", "", "", "", "", money(addMoney(report.materials.map((m) => m.paidAmount))), money(t.materials), money(addMoney(report.materials.map((m) => m.balance)))],
     ),
     table(
       "Workers & teams",
-      ["Date", "Type", "Name", "Trade", "Daily wage (₹)", "Team amount (₹)", "Amount paid (₹)", "Payment mode", "Payment status", "Due (₹)"],
+      ["Date", "Type", "Name", "Trade", `Daily wage (${symbol})`, `Team amount (${symbol})`, `Amount paid (${symbol})`, "Payment mode", "Payment status", `Due (${symbol})`],
       report.workers.map((w) => [
         formatDate(w.date),
         w.isTeam ? "Team" : "Worker",
@@ -70,14 +75,14 @@ export async function sharePeriodReportPdf(report: PeriodReport, projectName: st
     ),
     table(
       "Labour cost (attendance & teams)",
-      ["Date", "Worker / team", "Details", "Amount (₹)"],
+      ["Date", "Worker / team", "Details", `Amount (${symbol})`],
       report.labour.map((l) => [formatDate(l.date), l.name, l.detail, money(l.amount)]),
       [3],
       ["Total", "", "", money(t.labour)],
     ),
     table(
       "Transport & machinery",
-      ["Date", "Vehicle", "Name of the transport", "Charged", "Hours", "Rate per hour (₹)", "Payment mode", "Payment status", "Amount paid (₹)", "Total (₹)", "Balance due (₹)"],
+      ["Date", "Vehicle", "Name of the transport", "Charged", "Hours", `Rate per hour (${symbol})`, "Payment mode", "Payment status", `Amount paid (${symbol})`, `Total (${symbol})`, `Balance due (${symbol})`],
       report.transport.map((v) => [
         formatDate(v.date),
         v.vehicle,
@@ -96,7 +101,7 @@ export async function sharePeriodReportPdf(report: PeriodReport, projectName: st
     ),
     table(
       "Payments made",
-      ["Date", "Paid for", "Type", "Amount (₹)"],
+      ["Date", "Paid for", "Type", `Amount (${symbol})`],
       report.payments.map((p) => [formatDate(p.date), p.payee, p.kind, money(p.amount)]),
       [3],
       ["Total", "", "", money(t.paid)],
@@ -104,7 +109,7 @@ export async function sharePeriodReportPdf(report: PeriodReport, projectName: st
     ),
     table(
       `Owed to workers as of ${formatDate(report.duesAsOf)}`,
-      ["Worker / team", "Type", "Last worked", "Earned (₹)", "Paid (₹)", "Due (₹)"],
+      ["Worker / team", "Type", "Last worked", `Earned (${symbol})`, `Paid (${symbol})`, `Due (${symbol})`],
       report.dues.map((d) => [d.name, d.kind, d.lastWorked ? formatDate(d.lastWorked) : "-", money(d.earned), money(d.paid), money(d.due)]),
       [3, 4, 5],
       ["Total", "", "", "", "", money(t.due)],
@@ -139,10 +144,18 @@ async function printAndShare(title: string, sub: string, body: string, dialogTit
 
 /**
  * One project list (materials, workers, attendance, transport, daily log) as a PDF table, like the
- * website's "Download lists as PDF": names for linked entries, choice labels, rupee columns and totals.
+ * website's "Download lists as PDF": names for linked entries, choice labels, money columns in the project's currency and totals.
  * `period`: only entries dated from `from` to `to`.
  */
-export async function shareCollectionPdf(projectId: string, projectName: string, collection: CollectionName, title: string, period?: { from: string; to: string; label: string }) {
+export async function shareCollectionPdf(
+  projectId: string,
+  projectName: string,
+  collection: CollectionName,
+  title: string,
+  period?: { from: string; to: string; label: string },
+  currency?: string,
+) {
+  const { money, symbol } = moneyFor(currency);
   const def = getCollection(collection);
   const all = await loadRecords(projectId, collection);
   const dateOf = (r: LedgerRecord) => String(r[def.dateField ?? ""] ?? r.createdAt.slice(0, 10));
@@ -168,7 +181,7 @@ export async function shareCollectionPdf(projectId: string, projectName: string,
 
   const fields = def.fields.filter((f) => !f.describes);
   const hasBalance = def.fields.some((f) => f.name === "paidAmount");
-  const head = [...fields.map((f) => (f.kind === "money" ? `${f.label} (₹)` : f.label)), ...(hasBalance ? ["Balance due (₹)"] : [])];
+  const head = [...fields.map((f) => (f.kind === "money" ? `${f.label} (${symbol})` : f.label)), ...(hasBalance ? [`Balance due (${symbol})`] : [])];
   const sorted = def.dateField ? [...records].sort((a, b) => String(a[def.dateField!]).localeCompare(String(b[def.dateField!]))) : records;
   const rows = sorted.map((r) => {
     const balance = balanceDue(r);

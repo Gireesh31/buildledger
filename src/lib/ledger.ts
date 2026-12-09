@@ -1,4 +1,6 @@
 import { allChoices, choiceLabel, getCollection, isTeam, readPayments, type Payment } from "@/lib/collections";
+import { getCurrency } from "@/lib/currency";
+import { formatMoney } from "@/lib/format";
 import type { LedgerRecord, Project } from "@/lib/types";
 
 export interface LedgerInput {
@@ -139,6 +141,31 @@ export function addLedgers(ledgers: readonly Ledger[]) {
     workersDue: addMoney(ledgers.map((l) => l.workerDueTotal)),
     billsDue: addMoney(ledgers.map((l) => l.billsDue)),
     billsDueCount: ledgers.reduce((count, l) => count + l.billsDueCount, 0),
+  };
+}
+
+export type LedgerTotals = ReturnType<typeof addLedgers>;
+
+/**
+ * The dashboard's totals when projects keep accounts in different currencies, which can't be added up:
+ * one total per currency, the most-used first. `format` writes a figure as "₹4,50,000 + $2,000"
+ * (just "₹4,50,000" with one currency) and `any` says whether any currency's figure is above zero.
+ */
+export function totalsByCurrency(rows: readonly { project: Pick<Project, "currency">; ledger: Ledger }[]) {
+  const byCode = new Map<string, Ledger[]>();
+  for (const { project, ledger } of rows) {
+    const code = getCurrency(project.currency).code;
+    byCode.set(code, [...(byCode.get(code) ?? []), ledger]);
+  }
+  const groups = [...byCode]
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([code, ledgers]) => ({ code, totals: addLedgers(ledgers) }));
+  return {
+    /** The one currency every project uses, if they all use the same. */
+    only: groups.length === 1 ? groups[0].code : undefined,
+    format: (pick: (t: LedgerTotals) => number) => (groups.length ? groups.map((g) => formatMoney(pick(g.totals), g.code)).join(" + ") : formatMoney(0)),
+    any: (pick: (t: LedgerTotals) => number) => groups.some((g) => pick(g.totals) > 0),
+    billsDueCount: groups.reduce((count, g) => count + g.totals.billsDueCount, 0),
   };
 }
 

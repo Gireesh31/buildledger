@@ -1,3 +1,5 @@
+import type { CurrencyCode } from "@/lib/currency";
+
 export type ProjectStatus = "planning" | "active" | "on-hold" | "completed";
 export type ProjectType = "residential" | "commercial" | "renovation" | "infrastructure" | "other";
 
@@ -8,7 +10,9 @@ export interface Project {
   location?: string;
   projectType?: ProjectType;
   status: ProjectStatus;
-  /** Planned budget in rupees. */
+  /** What every amount in the project is in. Missing on projects made before the choice existed: rupees. */
+  currency?: CurrencyCode;
+  /** Planned budget, in the project's currency. */
   budget?: number;
   /** Built-up area in sq ft. */
   areaSqft?: number;

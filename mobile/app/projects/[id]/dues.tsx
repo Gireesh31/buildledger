@@ -3,9 +3,9 @@ import { ChevronRight } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { getCollection, optionLabel } from "@/lib/collections";
-import { formatDate, formatINR, formatNumber } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 import { computeLedger, unpaidBills } from "@/lib/ledger";
-import { useProjectData, useProjectId } from "../../../src/data";
+import { useMoney, useProjectData, useProjectId } from "../../../src/data";
 import { Text } from "../../../src/text";
 import { colors, radius } from "../../../src/theme";
 import { Card, Empty, Loading, Message, Screen } from "../../../src/ui";
@@ -17,6 +17,7 @@ type Show = "bills" | "workers";
  * each bill not fully paid with its balance, and each worker or team with wages still to pay.
  */
 export default function Dues() {
+  const money = useMoney();
   const id = useProjectId();
   const params = useLocalSearchParams<{ show?: string }>();
   const navigation = useNavigation<{ navigate: (screen: string) => void }>();
@@ -47,7 +48,7 @@ export default function Dues() {
       >
         <Text style={{ fontSize: 13, fontWeight: "600", color: on ? "rgba(255,255,255,0.85)" : colors.muted }}>{label}</Text>
         <Text style={{ fontSize: 19, fontWeight: "700", color: on ? "#fff" : colors.text }} numberOfLines={1} adjustsFontSizeToFit>
-          {formatINR(amount)}
+          {money(amount)}
         </Text>
         <Text style={{ fontSize: 12, color: on ? "rgba(255,255,255,0.8)" : colors.muted }}>
           {count} {key === "bills" ? (count === 1 ? "bill" : "bills") : count === 1 ? "person" : "people"}
@@ -69,7 +70,7 @@ export default function Dues() {
         <Text style={{ fontSize: 12.5, color: colors.muted }}>{sub}</Text>
       </View>
       <View style={{ alignItems: "flex-end" }}>
-        <Text style={{ fontSize: 15, fontWeight: "700", color: colors.critical }}>{formatINR(amount)}</Text>
+        <Text style={{ fontSize: 15, fontWeight: "700", color: colors.critical }}>{money(amount)}</Text>
         {tag ? <Text style={{ fontSize: 12, color: colors.muted }}>{tag}</Text> : null}
       </View>
       <ChevronRight size={18} color={colors.faint} />
@@ -93,7 +94,7 @@ export default function Dues() {
               row(
                 `${b.collection}-${b.id}`,
                 `${b.title} · ${b.collection === "materials" ? "Material" : "Transport"}`,
-                [formatDate(b.date), b.detail, b.status === "partial" ? `Paid ${formatINR(b.paid)} of ${formatINR(b.total)}` : `Bill ${formatINR(b.total)}`]
+                [formatDate(b.date), b.detail, b.status === "partial" ? `Paid ${money(b.paid)} of ${money(b.total)}` : `Bill ${money(b.total)}`]
                   .filter(Boolean)
                   .join(" · "),
                 b.balance,
@@ -113,8 +114,8 @@ export default function Dues() {
                 w.id,
                 `${w.name} · ${w.isTeam ? "Team" : optionLabel(tradeField, w.trade)}`,
                 w.isTeam
-                  ? `Team amount ${formatINR(w.earned)} · Paid ${formatINR(w.paid)}`
-                  : `${formatNumber(w.days)} day${w.days === 1 ? "" : "s"} × ${formatINR(w.dailyWage)} · Paid ${formatINR(w.paid)}`,
+                  ? `Team amount ${money(w.earned)} · Paid ${money(w.paid)}`
+                  : `${formatNumber(w.days)} day${w.days === 1 ? "" : "s"} × ${money(w.dailyWage)} · Paid ${money(w.paid)}`,
                 w.due,
                 null,
                 () => navigation.navigate("labour"),

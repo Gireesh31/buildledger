@@ -4,8 +4,8 @@ import { useEffect, useMemo } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "../src/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { formatINR, formatINRCompact } from "@/lib/format";
-import { addLedgers, computeLedger } from "@/lib/ledger";
+import { formatMoney, formatMoneyCompact } from "@/lib/format";
+import { computeLedger, totalsByCurrency } from "@/lib/ledger";
 import type { Project, ProjectRole } from "@/lib/types";
 import { projectStatuses } from "@/lib/validation";
 import { afterWelcome, useAuth } from "../src/auth";
@@ -41,7 +41,8 @@ export default function Dashboard() {
   const first = user?.firstName || user?.name.split(" ")[0] || "";
   const versions = projects?.map((p) => p.project.id + p.project.updatedAt).join();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the versions say when the projects changed
-  const totals = useMemo(() => addLedgers((data ?? []).map((r) => r.ledger)), [versions]);
+  // Projects in different currencies are totalled per currency ("₹4,50,000 + $2,000").
+  const totals = useMemo(() => totalsByCurrency(data ?? []), [versions]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -96,15 +97,15 @@ export default function Dashboard() {
           {user && !user.emailVerifiedAt ? <VerifyEmailCard email={user.email} /> : null}
           <TileGrid>
             <StatTile label="Projects" value={String(data.length)} hint={`${data.filter((r) => r.project.status === "active").length} in progress`} />
-            <StatTile label="Total budget" value={totals.budget > 0 ? formatINR(totals.budget) : "—"} />
-            <StatTile label="Total spent" value={formatINR(totals.spent)} />
-            <StatTile label="Paid out" value={formatINR(totals.paid)} />
-            <StatTile label="Owed to workers" value={formatINR(totals.workersDue)} critical={totals.workersDue > 0} />
+            <StatTile label="Total budget" value={totals.any((t) => t.budget) ? totals.format((t) => t.budget) : "—"} />
+            <StatTile label="Total spent" value={totals.format((t) => t.spent)} />
+            <StatTile label="Paid out" value={totals.format((t) => t.paid)} />
+            <StatTile label="Owed to workers" value={totals.format((t) => t.workersDue)} critical={totals.any((t) => t.workersDue)} />
             <StatTile
               label="Unpaid bills"
-              value={formatINR(totals.billsDue)}
+              value={totals.format((t) => t.billsDue)}
               hint={`${totals.billsDueCount} bill${totals.billsDueCount === 1 ? "" : "s"}`}
-              critical={totals.billsDue > 0}
+              critical={totals.any((t) => t.billsDue)}
             />
           </TileGrid>
 
@@ -146,11 +147,11 @@ function ProjectCard({ project, role, spent, budget }: { project: Project; role:
       <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
         <View>
           <Text style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono, letterSpacing: 0.8, textTransform: "uppercase" }}>Spent</Text>
-          <Text style={{ fontSize: 27, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] }}>{formatINR(spent)}</Text>
+          <Text style={{ fontSize: 27, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] }}>{formatMoney(spent, project.currency)}</Text>
         </View>
         <View style={{ alignItems: "flex-end" }}>
           <Text style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono, letterSpacing: 0.8, textTransform: "uppercase" }}>Budget</Text>
-          <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }}>{budget > 0 ? formatINRCompact(budget) : "Not set"}</Text>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }}>{budget > 0 ? formatMoneyCompact(budget, project.currency) : "Not set"}</Text>
         </View>
       </View>
       {budget > 0 ? (

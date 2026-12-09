@@ -6,7 +6,7 @@ import { AttendanceSheet } from "@/components/labour/AttendanceSheet";
 import { RecordManager } from "@/components/records/RecordManager";
 import { Card, PageHeader } from "@/components/ui/primitives";
 import { getCollection, isTeam, optionLabel } from "@/lib/collections";
-import { formatINR, formatNumber } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { computeLedger, LEDGER_COLLECTIONS } from "@/lib/ledger";
 import { canWrite } from "@/lib/server/access";
 import { requirePageAccess } from "@/lib/server/page-data";
@@ -19,6 +19,7 @@ export default async function LabourPage({ params }: PageProps<"/projects/[proje
   // The data loads alongside the access check (it's only shown once that passes), not after it.
   const [{ project, role }, records] = await Promise.all([requirePageAccess(projectId, "labour"), pageRecords(projectId, LEDGER_COLLECTIONS)]);
   const { workerDues, labourCost } = computeLedger({ project, ...records });
+  const money = (value: number | undefined) => formatMoney(value, project.currency);
   const tradeField = getCollection("workers").fields.find((f) => f.name === "trade")!;
   const editable = canWrite(role);
   // Attendance is only for individual workers; teams are paid a fixed amount.
@@ -54,8 +55,8 @@ export default async function LabourPage({ params }: PageProps<"/projects/[proje
               workerDues.map((w) => [
                 w.id,
                 w.due > 0
-                  ? { text: formatINR(w.due), tone: "critical" as const }
-                  : { text: w.due < 0 ? `${formatINR(-w.due)} advance` : "Paid" },
+                  ? { text: money(w.due), tone: "critical" as const }
+                  : { text: w.due < 0 ? `${money(-w.due)} advance` : "Paid" },
               ]),
             ),
           },
@@ -78,7 +79,7 @@ export default async function LabourPage({ params }: PageProps<"/projects/[proje
       </Card>
 
       {workerDues.length > 0 && (
-        <Card title="Wages and dues" action={<span className="text-xs text-foreground/60">Total labour {formatINR(labourCost)}</span>}>
+        <Card title="Wages and dues" action={<span className="text-xs text-foreground/60">Total labour {money(labourCost)}</span>}>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
               <thead className="text-left text-xs text-foreground/60">
@@ -101,10 +102,10 @@ export default async function LabourPage({ params }: PageProps<"/projects/[proje
                       </span>
                     </td>
                     <td className="py-2 text-right tabular-nums">{w.isTeam ? "—" : formatNumber(w.days)}</td>
-                    <td className="py-2 text-right tabular-nums">{formatINR(w.earned)}</td>
-                    <td className="py-2 text-right tabular-nums">{formatINR(w.paid)}</td>
+                    <td className="py-2 text-right tabular-nums">{money(w.earned)}</td>
+                    <td className="py-2 text-right tabular-nums">{money(w.paid)}</td>
                     <td className={`py-2 text-right font-medium tabular-nums ${w.due > 0 ? "text-critical" : ""}`}>
-                      {w.due < 0 ? `${formatINR(-w.due)} advance` : formatINR(w.due)}
+                      {w.due < 0 ? `${money(-w.due)} advance` : money(w.due)}
                     </td>
                   </tr>
                 ))}
