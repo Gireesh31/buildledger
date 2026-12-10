@@ -150,18 +150,31 @@ export const LEDGER_COLLECTIONS = [
 ] as const;
 
 /**
- * What's still owed on one bill: the whole total when it's "Due", total minus the amount paid
- * when it's "Part paid", and nothing otherwise.
+ * What's been paid on one bill: nothing when it's "Due", the payments so far when "Part paid" (never more than
+ * the bill), the advance typed in when "Paid in advance" (the whole bill when that box is empty, as on older
+ * entries; it can be more than the bill), and the whole bill otherwise.
  */
-export function balanceDue(bill: Record<string, unknown>): number {
+export function billPaid(bill: Record<string, unknown>): number {
   const total = num(bill.amount);
-  if (bill.paymentStatus === "due") return total;
-  if (bill.paymentStatus === "partial") return Math.max(0, toPaise(total - num(bill.paidAmount)));
-  return 0;
+  if (bill.paymentStatus === "due") return 0;
+  if (bill.paymentStatus === "partial") return Math.min(total, num(bill.paidAmount));
+  if (bill.paymentStatus === "advance" && num(bill.paidAmount) > 0) return num(bill.paidAmount);
+  return total;
 }
 
-/** What's been paid on one bill. Paid and balance always add up to the bill's total. */
-export const billPaid = (bill: Record<string, unknown>) => toPaise(num(bill.amount) - balanceDue(bill));
+/** What's still owed on one bill ("Due", "Part paid", or "Paid in advance" with less than the bill given). */
+export function balanceDue(bill: Record<string, unknown>): number {
+  if (!["due", "partial", "advance"].includes(String(bill.paymentStatus))) return 0;
+  return Math.max(0, toPaise(num(bill.amount) - billPaid(bill)));
+}
+
+/** An advance bigger than the bill: what's been paid beyond it (shown as "₹X advance", like on the labour page). */
+export function billAdvance(bill: Record<string, unknown>): number {
+  return bill.paymentStatus === "advance" ? Math.max(0, toPaise(billPaid(bill) - num(bill.amount))) : 0;
+}
+
+/** What a bill's status is called on the Dues lists. */
+export const unpaidBillStatusLabel: Record<UnpaidBill["status"], string> = { due: "Due", partial: "Part paid", advance: "Paid in advance" };
 
 /**
  * What's been paid to a worker or team: the "Amount paid" on their form. A team marked Paid or Paid in
@@ -206,7 +219,7 @@ export interface UnpaidBill {
   /** Who it's from, when recorded (transport company); otherwise the quantity line, e.g. "120 Bag". */
   detail: string;
   date: string;
-  status: "due" | "partial";
+  status: "due" | "partial" | "advance";
   total: number;
   paid: number;
   balance: number;
@@ -229,7 +242,7 @@ export function unpaidBills(materials: LedgerRecord[], transport: LedgerRecord[]
             ? String(r.transportName ?? "")
             : [r.quantity, unitField ? choiceLabel(def, unitField, r) : ""].filter((v) => v !== undefined && v !== "").join(" "),
         date: entryDate(r),
-        status: r.paymentStatus === "partial" ? "partial" : "due",
+        status: r.paymentStatus === "partial" || r.paymentStatus === "advance" ? r.paymentStatus : "due",
         total: num(r.amount),
         paid: billPaid(r),
         balance: balanceDue(r),
@@ -238,7 +251,7 @@ export function unpaidBills(materials: LedgerRecord[], transport: LedgerRecord[]
   return [...rows("materials", materials), ...rows("transport", transport)].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Bills (materials or transport) with money still owed ("Due" or "Part paid"): how much in total, and on how many bills. */
+/** Bills (materials or transport) with money still owed (Due, Part paid, or a small advance): how much in total, and on how many bills. */
 export function outstandingBills(records: LedgerRecord[]): { amount: number; count: number } {
   const owed = records.map((record) => balanceDue(record)).filter((amount) => amount > 0);
   return { amount: addMoney(owed), count: owed.length };

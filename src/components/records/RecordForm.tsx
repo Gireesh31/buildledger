@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, CalendarClock, CircleAlert, CircleCheck, FileText, IndianRupee, Landmark, List, Lock, Plus, Smartphone, Trash2, type LucideIcon } from "lucide-react";
+import { Banknote, CalendarClock, CircleAlert, CircleCheck, FileText, IndianRupee, Landmark, List, Pencil, Plus, Smartphone, Trash2, type LucideIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { FormMessage, sendJson } from "@/components/auth/form";
 import { buttonClass, inputClass } from "@/components/ui/primitives";
@@ -427,8 +427,8 @@ function FieldInput({
  * the next payment, so every time a part-paid or due entry is edited there's a new box to fill in.
  */
 /**
- * Part payments: the ones saved before are shown locked (amount, date, how it was paid); only one new payment is
- * typed, with its own date and payment mode. The next one gets its row when the entry is edited again.
+ * Part payments: the ones saved before are shown as one line each (amount, date, how it was paid) with an Edit
+ * button to correct them; one new payment is typed below, with its own date and payment mode.
  */
 function PaymentRowsInput({ value, status, modes, onChange }: { value: string; status: string; modes: readonly Option[]; onChange: (value: string) => void }) {
   const settled = status === "paid";
@@ -447,13 +447,20 @@ function PaymentRowsInput({ value, status, modes, onChange }: { value: string; s
       {rows.map((row, index) => {
         if (row.locked) {
           return (
-            <p key={index} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-foreground/[0.08] bg-foreground/[0.03] px-3 py-2">
-              <Lock className="h-3.5 w-3.5 text-foreground/45" aria-label="Saved, can't be changed" />
+            <div key={index} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-foreground/[0.08] bg-foreground/[0.03] px-3 py-2">
               <span className="text-foreground/60">{ordinal(index + 1)} payment</span>
               <span className="font-semibold tabular-nums">{formatINR(Number(row.amount), true)}</span>
               <span className="text-foreground/60">on {formatDate(row.date)}</span>
               {row.mode && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand">{paymentModeLabel(row.mode)}</span>}
-            </p>
+              <button
+                type="button"
+                onClick={() => update(index, { locked: false })}
+                aria-label={`Edit the ${ordinal(index + 1)} payment`}
+                className="ml-auto flex items-center gap-1 rounded-full border border-foreground/15 bg-surface px-2.5 py-1 text-xs font-medium transition-colors hover:border-brand/50 hover:text-brand"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+              </button>
+            </div>
           );
         }
         // Fully paid: just the payments made, no box for another one.
@@ -461,9 +468,7 @@ function PaymentRowsInput({ value, status, modes, onChange }: { value: string; s
         return (
           <div key={index} className="flex flex-col gap-2 rounded-lg border border-brand/25 p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-foreground/60">
-                {ordinal(index + 1)} payment{index > 0 ? " (new)" : ""}
-              </span>
+              <span className="text-xs font-semibold text-foreground/60">{ordinal(index + 1)} payment</span>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="relative">

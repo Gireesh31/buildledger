@@ -214,6 +214,7 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
             value={formatINR(t.due)}
             hint={`as of ${formatDate(report.duesAsOf)}`}
             tone={t.due > 0 ? "critical" : undefined}
+            href={`/projects/${projectId}/dues?show=workers`}
           />
           <StatTile
             index={6}
@@ -223,6 +224,7 @@ export function PeriodReportView({ data, projectId, projectName }: { data: Repor
             value={formatINR(t.billsDue)}
             hint={mode === "total" ? undefined : "On bills from this period"}
             tone={t.billsDue > 0 ? "critical" : undefined}
+            href={`/projects/${projectId}/dues?show=bills`}
           />
         </div>
 

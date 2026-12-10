@@ -134,7 +134,7 @@ export async function parseRecord(
   collection: CollectionName,
   body: unknown,
   refExists: (collection: CollectionName, id: string) => Promise<boolean>,
-  /** The entry as saved, when it's being edited: its earlier payments can't be changed. */
+  /** The entry as saved, when it's being edited: its earlier payments give their payment mode to older rows sent without one. */
   saved?: Record<string, unknown>,
 ): Promise<{ ok: true; values: RecordValues } | { ok: false; error: string }> {
   if (typeof body !== "object" || body === null) return { ok: false, error: "Invalid JSON body." };
@@ -221,9 +221,9 @@ export async function parseRecord(
 
 /**
  * Part payments from the form: a list (or its JSON text) of { amount, date, mode }. Rows with no amount are
- * dropped (the form's new row starts with today's date). The payments already saved (`earlier`) must come first
- * and unchanged: once saved, a payment stays as it was. Each new one needs an amount, a date and how it was paid
- * (older apps send that once for the whole entry: `entryMode`). Stored as JSON text, at most 100 rows.
+ * dropped (the form's new row starts with today's date). Payments saved before can be corrected (amount, date or
+ * mode). Each one needs an amount, a date and how it was paid: a row sent without a mode keeps the saved payment's
+ * (`earlier`), or older apps send it once for the whole entry (`entryMode`). Stored as JSON text, at most 100 rows.
  */
 function parsePaymentRows(raw: unknown, earlier: Payment[], entryMode: unknown): string | { ok: false; error: string } {
   const invalid = (error: string) => ({ ok: false as const, error });
@@ -245,19 +245,10 @@ function parsePaymentRows(raw: unknown, earlier: Payment[], entryMode: unknown):
     const amount = parseAmount(rawAmount);
     if (amount === null || amount <= 0 || typeof date !== "string" || !isValidDate(date)) return invalid("Enter an amount and a date for each payment.");
     const before = earlier[rows.length];
-    if (before) {
-      // An earlier payment: it must be the same as when it was saved (its mode included, when it had one).
-      if (amount !== before.amount || date !== before.date || (before.mode && mode && mode !== before.mode)) {
-        return invalid("Payments already saved can't be changed. Only a new payment can be added.");
-      }
-      rows.push(before.mode ? before : { amount, date, ...(typeof mode === "string" && modes.has(mode) && { mode }) });
-      continue;
-    }
-    const how = typeof mode === "string" && mode ? mode : typeof entryMode === "string" ? entryMode : "";
+    const how = typeof mode === "string" && mode ? mode : (before?.mode ?? (typeof entryMode === "string" ? entryMode : ""));
     if (!modes.has(how)) return invalid(`Choose how the ${ordinalOf(rows.length + 1)} payment was paid (UPI, cash, …).`);
     rows.push({ amount, date, mode: how });
   }
-  if (rows.length < earlier.length) return invalid("Payments already saved can't be removed.");
   return rows.length === 0 ? "" : JSON.stringify(rows);
 }
 

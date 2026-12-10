@@ -1,7 +1,9 @@
-/** Each payment keeps its own mode, saved payments can't be changed, and a material's total can be typed. */
+/** Each payment keeps its own mode, saved payments can be corrected, bills can be paid in advance, and a material's total can be typed. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { choiceLabel, computeField, getCollection, isFieldInForm, isFieldRequired, isFilledIn, paymentRowsFor, paymentsText, readPaymentRows } from "@/lib/collections";
+import { balanceDue, billAdvance, billPaid, unpaidBills } from "@/lib/ledger";
+import type { LedgerRecord } from "@/lib/types";
 import { parseRecord } from "@/lib/validation";
 
 const bill = { date: "2026-12-01", category: "cement", unit: "bag", quantity: "100", unitPrice: "400" };
@@ -35,14 +37,37 @@ test("a new payment needs a mode", async () => {
   assert.ok(!result.ok && /how the 1st payment was paid/.test(result.error));
 });
 
-test("saved payments can't be changed or removed", async () => {
+test("saved payments can be corrected: amount, date and mode", async () => {
   const saved = { ...bill, quantity: 100, unitPrice: 400, amount: 40000, paymentStatus: "partial", paidAmount: 5000, paymentMode: "upi", payments: JSON.stringify([{ amount: 5000, date: "2026-12-06", mode: "upi" }]) };
-  const changed = await save({ paymentStatus: "partial", payments: [{ amount: "6000", date: "2026-12-06", mode: "upi" }] }, saved);
-  assert.ok(!changed.ok && /can't be changed/.test(changed.error));
-  const otherMode = await save({ paymentStatus: "partial", payments: [{ amount: "5000", date: "2026-12-06", mode: "cash" }, { amount: "100", date: "2026-12-07", mode: "cash" }] }, saved);
-  assert.ok(!otherMode.ok && /can't be changed/.test(otherMode.error));
-  const removed = await save({ paymentStatus: "partial", payments: [{ amount: "100", date: "2026-12-07", mode: "cash" }] }, saved);
-  assert.ok(!removed.ok);
+  const changed = await save({ paymentStatus: "partial", payments: [{ amount: "6000", date: "2026-12-05", mode: "cash" }, { amount: "100", date: "2026-12-07", mode: "upi" }] }, saved);
+  assert.ok(changed.ok, !changed.ok ? changed.error : "");
+  assert.equal(changed.values.paidAmount, 6100);
+  assert.equal(paymentsText(changed.values.payments, money, day), "1st payment: ₹6,000 on 5 Dec 2026 by Cash\n2nd payment: ₹100 on 7 Dec 2026 by UPI");
+  // Corrected to more than the bill: refused.
+  const tooMuch = await save({ paymentStatus: "partial", payments: [{ amount: "50000", date: "2026-12-06", mode: "upi" }] }, saved);
+  assert.ok(!tooMuch.ok && /more than the total/.test(tooMuch.error));
+});
+
+test("bills paid in advance work like the labour page: the advance given, the rest still due", async () => {
+  const def = getCollection("materials");
+  const paid = def.fields.find((f) => f.name === "paidAmount")!;
+  assert.ok(isFieldInForm(paid, { paymentStatus: "advance" }), "Amount paid is asked for an advance");
+  assert.ok(!isFieldRequired(paid, { paymentStatus: "advance" }), "left empty, the whole bill was paid in advance");
+
+  const record = async (form: Record<string, unknown>) => {
+    const r = await save({ paymentStatus: "advance", paymentMode: "upi", ...form });
+    assert.ok(r.ok, !r.ok ? r.error : "");
+    return { ...r.values, id: "m1", projectId: "p", createdBy: "", createdAt: "", updatedAt: "" } as LedgerRecord;
+  };
+  const some = await record({ paidAmount: "10000" });
+  assert.deepEqual([billPaid(some), balanceDue(some), billAdvance(some)], [10000, 30000, 0]);
+  const [due] = unpaidBills([some], []);
+  assert.deepEqual([due.status, due.paid, due.balance], ["advance", 10000, 30000]);
+
+  const whole = await record({});
+  assert.deepEqual([billPaid(whole), balanceDue(whole), billAdvance(whole)], [40000, 0, 0]);
+  const over = await record({ paidAmount: "45000" });
+  assert.deepEqual([billPaid(over), balanceDue(over), billAdvance(over)], [45000, 0, 5000]);
 });
 
 test("payments saved before modes per payment take the entry's mode, and older apps still save", async () => {

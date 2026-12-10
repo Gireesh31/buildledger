@@ -4,7 +4,7 @@ import { ExportPdfButton } from "@/components/reports/ExportPdfButtons";
 import { RecordManager } from "@/components/records/RecordManager";
 import { PageHeader, StatTile } from "@/components/ui/primitives";
 import { formatINR, formatNumber } from "@/lib/format";
-import { addMoney, balanceDue, outstandingBills } from "@/lib/ledger";
+import { addMoney, balanceDue, billAdvance, outstandingBills } from "@/lib/ledger";
 import { canWrite } from "@/lib/server/access";
 import { KeepFresh } from "@/components/layout/KeepFresh";
 import { requirePageAccess } from "@/lib/server/page-data";
@@ -45,6 +45,7 @@ export default async function TransportPage({ params, searchParams }: PageProps<
           icon={AlertCircle}
           accent="rose"
           label="Outstanding due"
+          href={`/projects/${projectId}/dues?show=bills`}
           value={formatINR(due.amount)}
           hint={due.count > 0 ? `${due.count} bill${due.count === 1 ? "" : "s"} not fully paid` : "No unpaid bills"}
           tone={due.amount > 0 ? "critical" : undefined}
@@ -63,7 +64,16 @@ export default async function TransportPage({ params, searchParams }: PageProps<
         extraColumns={[
           {
             label: "Balance due",
-            values: Object.fromEntries(vehicles.filter((r) => balanceDue(r) > 0).map((r) => [r.id, { text: formatINR(balanceDue(r)), tone: "critical" as const }])),
+            // What's still owed, or (Paid in advance, like on the labour page) how much was given beyond the bill.
+            values: Object.fromEntries(
+              vehicles.flatMap((r) =>
+                balanceDue(r) > 0
+                  ? [[r.id, { text: formatINR(balanceDue(r)), tone: "critical" as const }]]
+                  : billAdvance(r) > 0
+                    ? [[r.id, { text: `${formatINR(billAdvance(r))} advance` }]]
+                    : [],
+              ),
+            ),
           },
         ]}
         catalog="vehicle"

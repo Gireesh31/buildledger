@@ -109,6 +109,7 @@ function Dashboard({ home }: { home: NonNullable<Awaited<ReturnType<typeof pageH
           value={formatINR(totals.workersDue)}
           hint="Wages and team amounts not yet paid"
           tone={totals.workersDue > 0 ? "critical" : undefined}
+          href="/dues?show=workers"
         />
         <StatTile
           index={5}
@@ -118,6 +119,7 @@ function Dashboard({ home }: { home: NonNullable<Awaited<ReturnType<typeof pageH
           value={formatINR(totals.billsDue)}
           hint={totals.billsDueCount > 0 ? `${totals.billsDueCount} bill${totals.billsDueCount === 1 ? "" : "s"} not fully paid` : "No unpaid bills"}
           tone={totals.billsDue > 0 ? "critical" : undefined}
+          href="/dues?show=bills"
         />
       </div>
 

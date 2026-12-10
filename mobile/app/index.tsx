@@ -99,12 +99,18 @@ export default function Dashboard() {
             <StatTile label="Total budget" value={totals.budget > 0 ? formatINR(totals.budget) : "—"} />
             <StatTile label="Total spent" value={formatINR(totals.spent)} />
             <StatTile label="Paid out" value={formatINR(totals.paid)} />
-            <StatTile label="Owed to workers" value={formatINR(totals.workersDue)} critical={totals.workersDue > 0} />
+            <StatTile
+              label="Owed to workers"
+              value={formatINR(totals.workersDue)}
+              critical={totals.workersDue > 0}
+              onPress={() => router.push({ pathname: "/dues", params: { show: "workers" } })}
+            />
             <StatTile
               label="Unpaid bills"
               value={formatINR(totals.billsDue)}
               hint={`${totals.billsDueCount} bill${totals.billsDueCount === 1 ? "" : "s"}`}
               critical={totals.billsDue > 0}
+              onPress={() => router.push({ pathname: "/dues", params: { show: "bills" } })}
             />
           </TileGrid>
 

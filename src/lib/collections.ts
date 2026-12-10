@@ -156,12 +156,16 @@ const paymentStatusField = {
 
 /** Payment status on bills, with "Part paid" and the amount paid so far. */
 const billPaymentStatusField = { ...paymentStatusField, options: billPaymentStatuses } as const;
-/** The total paid so far on a part-paid bill: the sum of its payments, worked out on the server. */
+/**
+ * What's been paid on the bill. Part paid: the sum of its payments, worked out on the server. Paid in advance
+ * (as on the labour page): the advance given, typed in; left empty, the whole bill was paid in advance.
+ */
 const paidAmountField = {
   name: "paidAmount",
   label: "Amount paid",
   kind: "money",
-  showIf: { field: "paymentStatus", in: ["partial"] },
+  placeholder: "Advance given (empty = whole bill)",
+  showIf: { field: "paymentStatus", in: ["partial", "advance"] },
   fromPayments: true,
   group: "Payment",
 } as const;
@@ -544,7 +548,7 @@ export function startingPayments(record: Record<string, unknown> | undefined): P
 
 /**
  * A payment row as on the form (text boxes, so the values are strings). `locked`: saved before, so it's shown
- * but can't be changed; only new payments are typed.
+ * as one line with an Edit button that opens it to correct the amount, date or payment mode.
  */
 export interface PaymentRow {
   amount: string;

@@ -90,6 +90,8 @@ function Screens() {
         <Stack.Screen name="projects/new" options={{ title: "New project" }} />
         <Stack.Screen name="projects/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="profile" options={{ title: "Your profile" }} />
+        {/* Opened from the home screen's "Owed to workers" and "Unpaid bills" tiles. */}
+        <Stack.Screen name="dues" options={{ title: "Dues" }} />
       </Stack.Protected>
       {/* Only admins can reach the admin screens; the server refuses everyone else too. */}
       <Stack.Protected guard={Boolean(user?.isAdmin) && onboarded}>

@@ -1,4 +1,4 @@
-import { Lock, Plus, Trash2 } from "lucide-react-native";
+import { Pencil, Plus, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "./text";
@@ -336,8 +336,8 @@ function paymentInOrder(fields: FieldDef[]): FieldDef[] {
  * the next payment, so every time a part-paid or due entry is edited there's a new box to fill in.
  */
 /**
- * Part payments: the ones saved before are shown locked (amount, date, how it was paid); only one new payment is
- * typed, with its own date and payment mode. The next one gets its row when the entry is edited again.
+ * Part payments: the ones saved before are shown as one line each (amount, date, how it was paid) with an Edit
+ * button to correct them; one new payment is typed below, with its own date and payment mode.
  */
 function PaymentRowsInput({ value, status, modes, onChange }: { value: string; status: string; modes: readonly Option[]; onChange: (value: string) => void }) {
   const settled = status === "paid";
@@ -359,10 +359,9 @@ function PaymentRowsInput({ value, status, modes, onChange }: { value: string; s
           return (
             <View
               key={i}
-              accessibilityLabel={`${ordinal(i + 1)} payment, saved: ${formatINR(Number(row.amount), true)} on ${formatDate(row.date)}${row.mode ? ` by ${paymentModeLabel(row.mode)}` : ""}`}
+              accessibilityLabel={`${ordinal(i + 1)} payment: ${formatINR(Number(row.amount), true)} on ${formatDate(row.date)}${row.mode ? ` by ${paymentModeLabel(row.mode)}` : ""}`}
               style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, backgroundColor: colors.background, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 10 }}
             >
-              <Lock size={13} color={colors.muted} />
               <Text style={{ color: colors.muted, fontSize: 13 }}>{ordinal(i + 1)} payment</Text>
               <Text style={{ color: colors.text, fontWeight: "700", fontSize: 14 }}>{formatINR(Number(row.amount), true)}</Text>
               <Text style={{ color: colors.muted, fontSize: 13 }}>on {formatDate(row.date)}</Text>
@@ -371,6 +370,16 @@ function PaymentRowsInput({ value, status, modes, onChange }: { value: string; s
                   {paymentModeLabel(row.mode)}
                 </Text>
               ) : null}
+              <Pressable
+                onPress={() => update(i, { locked: false })}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit the ${ordinal(i + 1)} payment`}
+                hitSlop={8}
+                style={({ pressed }) => ({ marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4, opacity: pressed ? 0.7 : 1 })}
+              >
+                <Pencil size={13} color={colors.text} />
+                <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: "600" }}>Edit</Text>
+              </Pressable>
             </View>
           );
         }
@@ -379,7 +388,7 @@ function PaymentRowsInput({ value, status, modes, onChange }: { value: string; s
         return (
           <View key={i} style={{ gap: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.brand + "40", padding: 10 }}>
             <Text style={{ fontSize: 12.5, fontWeight: "600", color: colors.muted }}>
-              {ordinal(i + 1)} payment{i > 0 ? " (new)" : ""}
+              {ordinal(i + 1)} payment
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <View style={{ flex: 1 }}>

@@ -53,9 +53,14 @@ async function makeProject(seed: number) {
   };
 
   const bill = async (collection: "materials" | "transport", form: Record<string, unknown>, total: number) => {
-    const kind = r.pick(["paid", "advance", "due", "part", "parts-in-full", "old-part"]);
+    const kind = r.pick(["paid", "advance", "advance-some", "advance-over", "due", "part", "parts-in-full", "old-part"]);
     const payment: Record<string, unknown> = { paymentMode: r.pick(["upi", "cash"]), paymentStatus: kind };
     let paid = kind === "due" ? 0 : total;
+    // Paid in advance with the amount given typed in: less than the bill, or more.
+    if (kind === "advance-some" || kind === "advance-over") {
+      paid = kind === "advance-some" ? r.int(1, total - 1) : total + r.int(1, 50_000);
+      Object.assign(payment, { paymentStatus: "advance", paidAmount: paid / 100 });
+    }
     if (kind === "part" || kind === "parts-in-full" || kind === "old-part") {
       const s = split(total, kind === "parts-in-full");
       paid = s.paying;
@@ -66,7 +71,8 @@ async function makeProject(seed: number) {
     if (kind === "old-part") delete record.payments;
     truth.spent += total;
     truth.paid += paid;
-    truth.billsDue += total - paid;
+    truth.billsDue += Math.max(0, total - paid);
+    truth.advance += Math.max(0, paid - total);
     if (total > paid) truth.billsDueCount++;
   };
 
