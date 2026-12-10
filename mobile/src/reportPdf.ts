@@ -1,8 +1,9 @@
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
-import { choiceLabel, getCollection, isFieldVisible, paymentsText, type CollectionName, type FieldDef } from "@/lib/collections";
+import { choiceLabel, getCollection, isFieldVisible, readPayments, type CollectionName, type FieldDef } from "@/lib/collections";
 import { formatDate, formatNumber } from "@/lib/format";
-import { addMoney, balanceDue, billPaid } from "@/lib/ledger";
+import { addMoney, balanceDue, billAdvance, billPaid } from "@/lib/ledger";
+import { cellTone, ordinal, summaryTone, TONE_HEX, type PaymentLine, type Tone } from "@/lib/pdf-tones";
 import { PAYMENT_STATUS_LABEL, type PeriodReport } from "@/lib/period-report";
 import type { LedgerRecord } from "@/lib/types";
 import { loadRecords } from "./data";
@@ -13,15 +14,46 @@ const money = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const status = (s: string) => PAYMENT_STATUS_LABEL[s] ?? "-";
 
-/** One table; `right` lists the numeric (right-aligned) columns. */
-function table(title: string, head: string[], rows: string[][], right: number[], foot?: string[], empty = "Nothing in this period.") {
-  const cell = (tag: "td" | "th", text: string, i: number) => `<${tag}${right.includes(i) ? ' class="r"' : ""}>${esc(text)}</${tag}>`;
+/** A table cell: text, or a list of payments shown one under another with their parts lined up. */
+type Cell = string | { payments: PaymentLine[] };
+
+/** Payments one per line: "1st", the amount, the date and the mode, each lined up with the line above. */
+const paymentsHtml = (payments: PaymentLine[]) =>
+  `<table class="pay">${payments
+    .map((p) => `<tr><td class="nth">${esc(p.nth)}</td><td class="amt paid">${esc(p.amount)}</td><td>${esc(p.date)}</td><td>${esc(p.mode)}</td></tr>`)
+    .join("")}</table>`;
+
+/**
+ * One table; `right` lists the numeric (right-aligned) columns. Amounts are coloured by their column (due red,
+ * paid green, advance yellow, statuses to match); `tones` sets a column's colour, `summary` colours by the line's label.
+ */
+function table(
+  title: string,
+  head: string[],
+  rows: Cell[][],
+  right: number[],
+  foot?: string[],
+  empty = "Nothing in this period.",
+  options: { tones?: Record<number, Tone>; summary?: boolean } = {},
+) {
+  const toneOf = (row: Cell[], i: number, text: string): Tone | undefined => {
+    if (!text.trim() || text.trim() === "-") return undefined;
+    if (options.tones?.[i]) return options.tones[i];
+    if (options.summary) return i > 0 ? summaryTone(String(row[0] ?? "")) : undefined;
+    return cellTone(head[i] ?? "", text);
+  };
+  const cell = (tag: "td" | "th", value: Cell, i: number, row: Cell[], isFoot = false) => {
+    if (typeof value !== "string") return `<${tag}>${paymentsHtml(value.payments)}</${tag}>`;
+    const tone = tag === "td" && !(isFoot && i === 0) ? toneOf(row, i, value) : undefined;
+    const classes = [right.includes(i) ? "r" : "", tone ?? ""].filter(Boolean).join(" ");
+    return `<${tag}${classes ? ` class="${classes}"` : ""}>${esc(value)}</${tag}>`;
+  };
   return `<h2>${esc(title)}</h2>${
     rows.length === 0
       ? `<p class="note">${esc(empty)}</p>`
-      : `<table><thead><tr>${head.map((h, i) => cell("th", h, i)).join("")}</tr></thead><tbody>${rows
-          .map((r) => `<tr>${r.map((c, i) => cell("td", c, i)).join("")}</tr>`)
-          .join("")}</tbody>${foot ? `<tfoot><tr>${foot.map((c, i) => cell("td", c, i)).join("")}</tr></tfoot>` : ""}</table>`
+      : `<table><thead><tr>${head.map((h, i) => cell("th", h, i, head)).join("")}</tr></thead><tbody>${rows
+          .map((r) => `<tr>${r.map((c, i) => cell("td", c, i, r)).join("")}</tr>`)
+          .join("")}</tbody>${foot ? `<tfoot><tr>${foot.map((c, i) => cell("td", c, i, foot, true)).join("")}</tr></tfoot>` : ""}</table>`
   }`;
 }
 
@@ -42,11 +74,14 @@ export async function sharePeriodReportPdf(report: PeriodReport, projectName: st
         ["Unpaid bills (materials & transport)", money(t.billsDue)],
       ],
       [1],
+      undefined,
+      undefined,
+      { summary: true },
     ),
     table(
       "Material purchases",
       ["Date", "Material", "Unit", "Quantity", "Price per unit (₹)", "Payment mode", "Payment status", "Amount paid (₹)", "Total price (₹)", "Balance due (₹)"],
-      report.materials.map((m) => [formatDate(m.date), m.material, m.unit, m.quantity === null ? "-" : formatNumber(m.quantity), m.unitPrice === null ? "-" : money(m.unitPrice), m.paymentMode || "-", status(m.status), m.paidAmount > 0 ? money(m.paidAmount) : "-", money(m.amount), m.balance > 0 ? money(m.balance) : "-"]),
+      report.materials.map((m) => [formatDate(m.date), m.material, m.unit, m.quantity === null ? "-" : formatNumber(m.quantity), m.unitPrice === null ? "-" : money(m.unitPrice), m.paymentMode || "-", status(m.status), m.paidAmount > 0 ? money(m.paidAmount) : "-", money(m.amount), m.balance > 0 ? money(m.balance) : m.status === "advance" && m.paidAmount > m.amount ? `${money(m.paidAmount - m.amount)} advance` : "-"]),
       [3, 4, 7, 8, 9],
       ["Total", "", "", "", "", "", "", money(addMoney(report.materials.map((m) => m.paidAmount))), money(t.materials), money(addMoney(report.materials.map((m) => m.balance)))],
     ),
@@ -89,7 +124,7 @@ export async function sharePeriodReportPdf(report: PeriodReport, projectName: st
         status(v.status),
         v.paidAmount > 0 ? money(v.paidAmount) : "-",
         money(v.amount),
-        v.balance > 0 ? money(v.balance) : "-",
+        v.balance > 0 ? money(v.balance) : v.status === "advance" && v.paidAmount > v.amount ? `${money(v.paidAmount - v.amount)} advance` : "-",
       ]),
       [4, 5, 8, 9, 10],
       ["Total", "", "", "", "", "", "", "", money(addMoney(report.transport.map((v) => v.paidAmount))), money(t.transport), money(addMoney(report.transport.map((v) => v.balance)))],
@@ -101,6 +136,7 @@ export async function sharePeriodReportPdf(report: PeriodReport, projectName: st
       [3],
       ["Total", "", "", money(t.paid)],
       "Nothing paid in this period.",
+      { tones: { 3: "paid" } },
     ),
     table(
       `Owed to workers as of ${formatDate(report.duesAsOf)}`,
@@ -109,6 +145,7 @@ export async function sharePeriodReportPdf(report: PeriodReport, projectName: st
       [3, 4, 5],
       ["Total", "", "", "", "", money(t.due)],
       "Nothing owed. All workers and teams are settled.",
+      { tones: { 4: "paid", 5: "due" } },
     ),
   ].join("");
 
@@ -128,6 +165,9 @@ async function printAndShare(title: string, sub: string, body: string, dialogTit
     td { padding: 5px; border-bottom: 1px solid #eee; }
     tfoot td { background: #fff1e6; font-weight: bold; }
     .r { text-align: right; } .note { color: #777; }
+    .due { color: ${TONE_HEX.due}; font-weight: 600; } .paid { color: ${TONE_HEX.paid}; font-weight: 600; } .advance { color: ${TONE_HEX.advance}; font-weight: 600; }
+    table.pay { width: auto; } table.pay td { border: 0; padding: 1px 8px 1px 0; white-space: nowrap; }
+    table.pay .nth { color: #666; } table.pay .amt { text-align: right; }
   </style></head><body><div class="bar"></div>
   <h1>${esc(title)}</h1>
   <p class="sub">${esc(sub)}</p>
@@ -153,14 +193,23 @@ export async function shareCollectionPdf(projectId: string, projectName: string,
     const titleField = getCollection(ref).titleField;
     for (const r of await loadRecords(projectId, ref)) refNames.set(r.id, String(r[titleField] ?? ""));
   }
-  const show = (field: FieldDef, record: LedgerRecord): string => {
+  const show = (field: FieldDef, record: LedgerRecord): Cell => {
     const value = record[field.name];
     if (field.name === "paidAmount") return billPaid(record) > 0 ? money(billPaid(record)) : "-";
     if (value === undefined || value === "" || !isFieldVisible(field, record)) return "-";
     if (field.kind === "money") return money(Number(value));
     if (field.kind === "number") return Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 });
     if (field.kind === "date") return formatDate(String(value));
-    if (field.kind === "payments") return paymentsText(value, money, formatDate, record.paymentMode);
+    if (field.kind === "payments") {
+      // One line per payment, its amount, date and mode lined up with the ones above it.
+      const payments = readPayments(value).map((p, i) => ({
+        nth: ordinal(i + 1),
+        amount: money(p.amount),
+        date: formatDate(p.date),
+        mode: choiceLabel(def, def.fields.find((f) => f.name === "paymentMode")!, { paymentMode: p.mode ?? record.paymentMode }),
+      }));
+      return payments.length ? { payments } : "-";
+    }
     if (field.kind === "select" || field.kind === "radio") return choiceLabel(def, field, record);
     if (field.kind === "ref") return refNames.get(String(value)) ?? "(deleted)";
     return String(value);
@@ -172,7 +221,8 @@ export async function shareCollectionPdf(projectId: string, projectName: string,
   const sorted = def.dateField ? [...records].sort((a, b) => String(a[def.dateField!]).localeCompare(String(b[def.dateField!]))) : records;
   const rows = sorted.map((r) => {
     const balance = balanceDue(r);
-    return [...fields.map((f) => show(f, r)), ...(hasBalance ? [balance > 0 ? money(balance) : "-"] : [])];
+    const advance = billAdvance(r);
+    return [...fields.map((f) => show(f, r)), ...(hasBalance ? [balance > 0 ? money(balance) : advance > 0 ? `${money(advance)} advance` : "-"] : [])];
   });
   const right = [...fields.flatMap((f, i) => (f.kind === "money" || f.kind === "number" ? [i] : [])), ...(hasBalance ? [fields.length] : [])];
 

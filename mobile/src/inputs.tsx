@@ -42,6 +42,9 @@ export function DateInput({ value, onChange }: { value: string; onChange: (value
               mode="date"
               display="inline"
               accentColor={colors.brand}
+              // The sheet is always white: without this, a phone in dark mode draws the calendar in white on white.
+              themeVariant="light"
+              textColor={colors.text}
               onChange={(event, picked) => {
                 setOpen(false);
                 if (event.type === "set" && picked) onChange(toISO(picked));

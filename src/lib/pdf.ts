@@ -6,6 +6,7 @@
 import { formatDate } from "@/lib/format";
 import { addMoney } from "@/lib/ledger";
 import { PAYMENT_STATUS_LABEL, type PeriodReport } from "@/lib/period-report";
+import { cellTone, summaryTone, TONE_RGB, type PaymentLine, type Tone } from "@/lib/pdf-tones";
 
 const status = (value: string) => PAYMENT_STATUS_LABEL[value] ?? "-";
 
@@ -16,7 +17,14 @@ export const rs = (n: number) => `Rs. ${money(n)}`;
 const num = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const slug = (s: string) => s.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "project";
 
-type Cell = string | number;
+/** A table cell: text, or a list of payments drawn one under another with their parts lined up. */
+type Cell = string | number | { payments: PaymentLine[] };
+const isPayments = (raw: unknown): raw is { payments: PaymentLine[] } => typeof raw === "object" && raw !== null && "payments" in raw;
+
+/** The payments column: "1st", the amount (right-aligned), the date and the mode, each in its own lane. */
+const PAY_FONT = 8;
+const PAY_LANES = { amountRight: 78, date: 86, mode: 140, width: 186 };
+const asInput = (cell: Cell) => (isPayments(cell) ? { content: " ", payments: cell.payments } : cell);
 
 /** A4 document with a title block, section headings, tables and page numbers. */
 async function createDocument(title: string, subtitle: string, orientation: "portrait" | "landscape" = "portrait") {
@@ -51,14 +59,26 @@ async function createDocument(title: string, subtitle: string, orientation: "por
       doc.setTextColor(0);
       y += 22;
     },
-    /** `right`: index from which columns are right-aligned, or the list of right-aligned columns (numbers). */
-    table(head: string[], body: Cell[][], right: number | number[] = head.length, foot?: Cell[]) {
+    /**
+     * `right`: index from which columns are right-aligned, or the list of right-aligned columns (numbers).
+     * Amounts are coloured by their column (due red, paid green, advance yellow, statuses to match); `tones` sets
+     * a column's colour outright, and `summary` colours each amount by its line's label.
+     */
+    table(head: string[], body: Cell[][], right: number | number[] = head.length, foot?: Cell[], options: { tones?: Record<number, Tone>; summary?: boolean } = {}) {
       const isRight = (i: number) => (Array.isArray(right) ? right.includes(i) : i >= right);
+      const toneOf = (row: Cell[] | undefined, column: number, text: string): Tone | undefined => {
+        if (!text.trim() || text.trim() === "-") return undefined;
+        if (options.tones?.[column]) return options.tones[column];
+        if (options.summary) return column > 0 ? summaryTone(String(row?.[0] ?? "")) : undefined;
+        return cellTone(head[column] ?? "", text);
+      };
+      const payLines = new WeakMap<object, PaymentLine[]>();
       autoTable(doc, {
         startY: y,
         head: [head],
-        body,
-        foot: foot ? [foot] : undefined,
+        // A payments cell goes in as a cell with its own content, the payments kept on it for drawing.
+        body: body.map((row) => row.map(asInput)),
+        foot: foot ? [foot.map(asInput)] : undefined,
         margin: { left: margin, right: margin },
         styles: { fontSize: 9, cellPadding: 4, overflow: "linebreak" },
         headStyles: { fillColor: [234, 88, 12], textColor: 255 },
@@ -67,12 +87,47 @@ async function createDocument(title: string, subtitle: string, orientation: "por
         // Short values (a date, "12,000 Nos", "Part paid", "6.5 hrs x Rs. 1,200.00") stay on one line.
         columnStyles: Object.fromEntries(
           head.map((h, i) => {
-            const minCellWidth = /date/i.test(h) ? 62 : /^status$/i.test(h) ? 82 : /quantity/i.test(h) ? 60 : /^charged$/i.test(h) ? 108 : undefined;
+            const minCellWidth = /^payments$/i.test(h)
+              ? PAY_LANES.width
+              : /date/i.test(h) ? 62 : /status$/i.test(h) ? 82 : /quantity/i.test(h) ? 60 : /^charged$/i.test(h) ? 108 : undefined;
             return [i, { halign: isRight(i) ? "right" : "left", ...(minCellWidth && { minCellWidth }) }];
           }),
         ),
         didParseCell: (cell) => {
           if (cell.section !== "body" && isRight(cell.column.index)) cell.cell.styles.halign = "right";
+          if (cell.section === "head") return;
+          const row = (cell.section === "body" ? body[cell.row.index] : foot) as Cell[] | undefined;
+          const raw = cell.cell.raw;
+          if (isPayments(raw)) {
+            // One line per payment, so the row is tall enough; the lines are drawn lined up below.
+            cell.cell.text = raw.payments.map(() => " ");
+            cell.cell.styles.fontSize = PAY_FONT;
+            payLines.set(cell.cell, raw.payments);
+            return;
+          }
+          if (cell.section === "foot" && cell.column.index === 0) return;
+          const tone = toneOf(row, cell.column.index, cell.cell.text.join(" "));
+          if (tone) {
+            cell.cell.styles.textColor = TONE_RGB[tone];
+            cell.cell.styles.fontStyle = "bold";
+          }
+        },
+        didDrawCell: (cell) => {
+          const lines = payLines.get(cell.cell);
+          if (!lines) return;
+          const x = cell.cell.x + cell.cell.padding("left");
+          const lineHeight = PAY_FONT * 1.25;
+          lines.forEach((line, i) => {
+            const y = cell.cell.y + cell.cell.padding("top") + i * lineHeight;
+            doc.setFontSize(PAY_FONT).setFont("helvetica", "normal").setTextColor(100);
+            doc.text(line.nth, x, y, { baseline: "top" });
+            doc.setFont("helvetica", "bold").setTextColor(...TONE_RGB.paid);
+            doc.text(line.amount, x + PAY_LANES.amountRight, y, { baseline: "top", align: "right" });
+            doc.setFont("helvetica", "normal").setTextColor(28, 25, 23);
+            doc.text(line.date, x + PAY_LANES.date, y, { baseline: "top" });
+            if (line.mode) doc.text(line.mode, x + PAY_LANES.mode, y, { baseline: "top" });
+          });
+          doc.setTextColor(0);
         },
       });
       y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 18;
@@ -113,6 +168,8 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
       ["Unpaid bills (materials & transport)", money(t.billsDue)],
     ],
     1,
+    undefined,
+    { summary: true },
   );
 
   pdf.heading("Material purchases");
@@ -130,7 +187,7 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
         status(m.status),
         m.paidAmount > 0 ? money(m.paidAmount) : "-",
         money(m.amount),
-        m.balance > 0 ? money(m.balance) : "-",
+        m.balance > 0 ? money(m.balance) : m.status === "advance" && m.paidAmount > m.amount ? `${money(m.paidAmount - m.amount)} advance` : "-",
       ]),
       [3, 4, 7, 8, 9],
       ["Total", "", "", "", "", "", "", money(addMoney(report.materials.map((m) => m.paidAmount))), money(t.materials), money(addMoney(report.materials.map((m) => m.balance)))],
@@ -196,7 +253,7 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
         status(v.status),
         v.paidAmount > 0 ? money(v.paidAmount) : "-",
         money(v.amount),
-        v.balance > 0 ? money(v.balance) : "-",
+        v.balance > 0 ? money(v.balance) : v.status === "advance" && v.paidAmount > v.amount ? `${money(v.paidAmount - v.amount)} advance` : "-",
       ]),
       [4, 5, 8, 9, 10],
       [
@@ -222,6 +279,7 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
       report.payments.map((p) => [formatDate(p.date), p.payee, p.kind, money(p.amount)]),
       3,
       ["Total", "", "", money(t.paid)],
+      { tones: { 3: "paid" } },
     );
 
   pdf.heading(`Owed to workers as of ${formatDate(report.duesAsOf)}`);
@@ -232,6 +290,7 @@ export async function buildPeriodReportPdf(report: PeriodReport, projectName: st
       report.dues.map((d) => [d.name, d.kind, d.lastWorked ? formatDate(d.lastWorked) : "-", money(d.earned), money(d.paid), money(d.due)]),
       3,
       ["Total", "", "", "", "", money(t.due)],
+      { tones: { 4: "paid", 5: "due" } },
     );
 
   return { pdf, fileName: `${slug(projectName)}-${report.mode === "total" ? "day-1-to-today" : report.mode}-report-${report.from}${report.to !== report.from ? `-to-${report.to}` : ""}.pdf` };

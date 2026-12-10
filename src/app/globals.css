@@ -232,6 +232,26 @@ textarea {
   }
 }
 
+/* Date boxes: tapping anywhere on the box opens the calendar (the browser's small icon is stretched over the
+   whole box and hidden); our own calendar icon shows instead. Firefox keeps its own icon. */
+input[type="date"] {
+  position: relative;
+  cursor: pointer;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  opacity: 0;
+  cursor: pointer;
+}
+@supports (-moz-appearance: none) {
+  .date-input-icon {
+    display: none;
+  }
+}
+
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {
   -webkit-appearance: none;

@@ -4,6 +4,7 @@ import { ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { FormMessage, sendJson } from "@/components/auth/form";
 import { buttonClass, Card, inputClass } from "@/components/ui/primitives";
+import { DateInput } from "@/components/ui/DateInput";
 import { ANNOUNCEMENT_MEDIA_TYPES, announcementKinds, MAX_ANNOUNCEMENT_MEDIA, type Announcement, type AnnouncementKind, type AnnouncementMedia } from "@/lib/app-config";
 
 interface Draft {
@@ -216,11 +217,11 @@ export function AnnouncementsEditor({ initial }: { initial: Announcement[] }) {
             </label>
             <label className="flex flex-col gap-1 text-sm">
               <span className="font-medium text-foreground/80">Show from (optional)</span>
-              <input type="date" value={draft.startsAt} onChange={(e) => set("startsAt", e.target.value)} className={inputClass} />
+              <DateInput value={draft.startsAt} onChange={(e) => set("startsAt", e.target.value)} />
             </label>
             <label className="flex flex-col gap-1 text-sm">
               <span className="font-medium text-foreground/80">Show until (optional)</span>
-              <input type="date" value={draft.endsAt} onChange={(e) => set("endsAt", e.target.value)} className={inputClass} />
+              <DateInput value={draft.endsAt} onChange={(e) => set("endsAt", e.target.value)} />
             </label>
             <label className="flex items-center gap-2 text-sm sm:col-span-2">
               <input type="checkbox" checked={draft.published} onChange={(e) => set("published", e.target.checked)} /> Published (untick to keep it as a draft)

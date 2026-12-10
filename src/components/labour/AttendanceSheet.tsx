@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { FormMessage, sendJson } from "@/components/auth/form";
-import { buttonClass, EmptyState, inputClass } from "@/components/ui/primitives";
+import { buttonClass, EmptyState } from "@/components/ui/primitives";
+import { DateInput } from "@/components/ui/DateInput";
 import { formatINR, todayISO } from "@/lib/format";
 
 type Status = "present" | "half" | "absent";
@@ -69,7 +70,7 @@ export function AttendanceSheet({ projectId, workers, attendance, canEdit }: Att
       <div className="flex flex-wrap items-end justify-between gap-3">
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium text-foreground/80">Date</span>
-          <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} className={`${inputClass} w-44`} />
+          <DateInput value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} boxClassName="w-44" />
         </label>
         <p className="text-sm text-foreground/70">
           {present} on site · Day’s wages <span className="font-semibold text-foreground">{formatINR(dayCost)}</span>

@@ -4,6 +4,7 @@ import { Banknote, CalendarClock, CircleAlert, CircleCheck, FileText, IndianRupe
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { FormMessage, sendJson } from "@/components/auth/form";
 import { buttonClass, inputClass } from "@/components/ui/primitives";
+import { DateInput } from "@/components/ui/DateInput";
 import {
   computeField,
   getCollection,
@@ -452,7 +453,7 @@ function FieldInput({
         />
       );
     case "date":
-      return <input {...common} type="date" onChange={(e) => onChange(e.target.value)} />;
+      return <DateInput {...common} onChange={(e) => onChange(e.target.value)} />;
     case "phone":
       return <input {...common} type="tel" inputMode="tel" placeholder="98765 43210" onChange={(e) => onChange(e.target.value)} />;
     default:
@@ -522,7 +523,7 @@ function PaymentRowsInput({ value, status, modes, onChange }: { value: string; s
                   className={`${inputClass} pl-7`}
                 />
               </div>
-              <input type="date" value={row.date} aria-label={`Payment ${index + 1} date`} onChange={(e) => update(index, { date: e.target.value })} className={inputClass} />
+              <DateInput value={row.date} aria-label={`Payment ${index + 1} date`} onChange={(e) => update(index, { date: e.target.value })} />
             </div>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`Payment ${index + 1} paid by`}>
               {modes.map((option) => {

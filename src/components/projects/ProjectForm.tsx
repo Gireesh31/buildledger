@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { FormMessage, sendJson } from "@/components/auth/form";
 import { buttonClass, inputClass } from "@/components/ui/primitives";
+import { DateInput } from "@/components/ui/DateInput";
 import { tidyNumberText } from "@/lib/spoken-number";
 import type { Project } from "@/lib/types";
 import { projectStatuses, projectTypes } from "@/lib/validation";
@@ -140,13 +141,13 @@ export function ProjectForm({ project, fields = ALL_PROJECT_FIELDS, submitLabel 
         {show("startDate") && (
           <label className="flex flex-col gap-1 text-sm">
             {label("Start date")}
-            <input name="startDate" type="date" defaultValue={project?.startDate} className={inputClass} />
+            <DateInput name="startDate" defaultValue={project?.startDate} />
           </label>
         )}
         {show("endDate") && (
           <label className="flex flex-col gap-1 text-sm">
             {label("Expected completion")}
-            <input name="endDate" type="date" defaultValue={project?.endDate} className={inputClass} />
+            <DateInput name="endDate" defaultValue={project?.endDate} />
           </label>
         )}
         {show("description") && (
