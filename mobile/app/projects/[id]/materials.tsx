@@ -6,7 +6,7 @@ import { StatTile, TileGrid } from "../../../src/ui";
 
 export default function Materials() {
   // "Outstanding due" opens the Dues screen on the unpaid bills.
-  const navigation = useNavigation<{ navigate: (screen: string, params?: { show: string }) => void }>();
+  const navigation = useNavigation<{ navigate: (screen: string, params?: { show: string; only: string }) => void }>();
   return (
     <EntryPage
       collection="materials"
@@ -17,7 +17,7 @@ export default function Materials() {
         return (
           <TileGrid>
             <StatTile label="Material spend" value={formatINR(addMoney(records.map((r) => Number(r.amount) || 0)))} />
-            <StatTile label="Outstanding due" onPress={() => navigation.navigate("dues", { show: "bills" })} value={formatINR(due.amount)} hint={due.count > 0 ? `${due.count} unpaid bill${due.count === 1 ? "" : "s"}` : "No unpaid bills"} critical={due.amount > 0} />
+            <StatTile label="Outstanding due" onPress={() => navigation.navigate("dues", { show: "bills", only: "materials" })} value={formatINR(due.amount)} hint={due.count > 0 ? `${due.count} unpaid bill${due.count === 1 ? "" : "s"}` : "No unpaid bills"} critical={due.amount > 0} />
           </TileGrid>
         );
       }}

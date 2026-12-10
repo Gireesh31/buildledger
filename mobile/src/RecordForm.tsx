@@ -1,5 +1,5 @@
-import { Pencil, Plus, Trash2 } from "lucide-react-native";
-import { useState } from "react";
+import { CircleAlert, Pencil, Plus, Trash2 } from "lucide-react-native";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "./text";
 import { catalogs, type Catalog, type CatalogName } from "@/lib/catalogs";
@@ -21,13 +21,14 @@ import {
   type FieldDef,
   type Option,
 } from "@/lib/collections";
+import { fieldForMessage, formProblem } from "@/lib/form-check";
 import { formatDate, formatINR, todayISO } from "@/lib/format";
 import type { LedgerRecord } from "@/lib/types";
 import { api, errorMessage } from "./api";
 import { CatalogPicker } from "./CatalogPicker";
 import { ChoiceInput, DateInput, SelectInput } from "./inputs";
 import { colors, radius } from "./theme";
-import { Button, Card, Field, Input, Message } from "./ui";
+import { Button, Card, Field, Input, Message, useScrollTo } from "./ui";
 
 type Values = Record<string, string>;
 
@@ -74,6 +75,8 @@ export function RecordForm({
 }) {
   const def = getCollection(collection);
   const picker: Catalog | undefined = catalog ? catalogs[catalog] : undefined;
+  // A box that's missing or wrong: its message is shown right under that box.
+  const [problem, setProblem] = useState<{ item: number; field: string; message: string } | null>(null);
   const blank = picker ? [picker.choiceField, ...(picker.unitField ? [picker.unitField] : [])] : [];
   const fresh = () => {
     const values = initialValues(def.fields, undefined, blank);
@@ -87,6 +90,7 @@ export function RecordForm({
   const many = multiple && !record;
 
   function set(index: number, name: string, value: string) {
+    setProblem((p) => (p?.item === index ? null : p));
     setItems((list) =>
       list.map((item, i) => {
         if (i !== index) return item;
@@ -139,8 +143,18 @@ export function RecordForm({
   const totalOf =(item: Values) => def.fields.filter((f) => f.computed).reduce((s, f) => s + computeField(def, f, item), 0);
 
   async function save() {
-    setPending(true);
     setError(null);
+    setProblem(null);
+    // Checked here first, so a missing or wrong box is pointed out where it is.
+    for (let i = 0; i < items.length; i++) {
+      const found = formProblem(def, items[i], record !== undefined);
+      if (found) {
+        setActive(i);
+        setProblem({ item: i, ...found });
+        return;
+      }
+    }
+    setPending(true);
     const base = `/api/projects/${projectId}/records/${collection}`;
     // Saved one by one; if one fails, the saved ones leave the form so a retry doesn't duplicate them.
     for (let i = 0; i < items.length; i++) {
@@ -151,7 +165,9 @@ export function RecordForm({
       } catch (e) {
         setItems((list) => list.slice(i));
         setActive(0);
-        setError(items.length > 1 ? `Item ${i + 1}: ${errorMessage(e)}` : errorMessage(e));
+        const field = fieldForMessage(def, item, record !== undefined, errorMessage(e));
+        if (field) setProblem({ item: 0, field, message: errorMessage(e) });
+        if (!field || i > 0) setError(items.length > 1 ? `Item ${i + 1}: ${errorMessage(e)}` : errorMessage(e));
         setPending(false);
         return;
       }
@@ -165,7 +181,8 @@ export function RecordForm({
   return (
     <Card title={record ? `Edit ${def.singular.toLowerCase()}` : `New ${def.singular.toLowerCase()}`}>
       {error ? <Message text={error} /> : null}
-      {picker ? (
+      {/* Pictures are for adding; editing an entry shows just its form. */}
+      {picker && !record ? (
         <CatalogPicker
           catalog={picker}
           items={items}
@@ -200,8 +217,9 @@ export function RecordForm({
 
           {paymentInOrder(def.fields.filter((f) => isFieldInForm(f, item, record !== undefined)))
             .map((f) => ({ ...f, required: isFieldRequired(f, item) }))
-            .map((field) =>
-              field.kind === "payments" ? (
+            .map((field) => (
+              <ProblemSpot key={field.name} message={problem && problem.item === index && problem.field === field.name ? problem.message : undefined}>
+              {field.kind === "payments" ? (
                 <PaymentRowsInput
                   key={field.name}
                   value={item[field.name] ?? ""}
@@ -221,8 +239,9 @@ export function RecordForm({
                 <Field key={field.name} label={field.label} required={field.required}>
                   <FieldInput field={field} value={item[field.name] ?? ""} options={field.kind === "ref" ? refOptions : undefined} onChange={(v) => set(index, field.name, v)} />
                 </Field>
-              ),
-            )}
+              )}
+              </ProblemSpot>
+            ))}
 
           {def.fields
             // A total shown in its own box on the form (Total amount) isn't repeated here.
@@ -289,6 +308,7 @@ export function RecordForm({
               setItems([initialValues(def.fields, record, blank)]);
               setActive(0);
               setError(null);
+              setProblem(null);
               onCancel?.();
             }}
           />
@@ -407,6 +427,32 @@ function PaymentRowsInput({ value, status, modes, onChange }: { value: string; s
         <Text style={{ color: colors.muted, fontSize: 14 }}>
           Paid so far: <Text style={{ color: colors.text, fontWeight: "700" }}>{formatINR(total, true)}</Text>
         </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * One box on the form, with what's missing or wrong shown right under it as a red bubble pointing at it; the page
+ * scrolls to it when the problem appears.
+ */
+function ProblemSpot({ message, children }: { message?: string; children: ReactNode }) {
+  const spot = useRef<ComponentRef<typeof View>>(null);
+  const scrollTo = useScrollTo();
+  useEffect(() => {
+    if (message) scrollTo?.(spot.current);
+  }, [message, scrollTo]);
+  return (
+    <View ref={spot} style={message ? { gap: 8, borderLeftWidth: 3, borderLeftColor: colors.critical, paddingLeft: 9 } : undefined}>
+      {children}
+      {message ? (
+        <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
+          <View style={{ position: "absolute", top: -5, left: 16, width: 11, height: 11, backgroundColor: colors.critical, transform: [{ rotate: "45deg" }] }} />
+          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6, backgroundColor: colors.critical, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 8 }}>
+            <CircleAlert size={15} color="#fff" />
+            <Text style={{ color: "#fff", fontSize: 13, fontWeight: "600", flexShrink: 1 }}>{message}</Text>
+          </View>
+        </View>
       ) : null}
     </View>
   );

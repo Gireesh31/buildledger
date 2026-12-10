@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { Children, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Children, createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -51,11 +51,30 @@ export function PressableScale({
   );
 }
 
+/** Scrolls the page so a view (e.g. a form box with a problem) is in sight. */
+type HostView = ComponentRef<typeof View>;
+const ScrollToContext = createContext<((view: HostView | null) => void) | null>(null);
+export const useScrollTo = () => useContext(ScrollToContext);
+
 /** A scrolling page with pull-to-refresh; its sections animate in one after another. */
 export function Screen({ children, refreshing, onRefresh, animate = true }: { children: ReactNode; refreshing?: boolean; onRefresh?: () => void; animate?: boolean }) {
   const items = Children.toArray(children);
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const offset = useRef(0);
+  const scrollTo = useCallback((view: HostView | null) => {
+    const list = scroller.current;
+    if (!view || !list) return;
+    // Where the view is on screen, against where the page starts: scroll so it sits a little below the top.
+    view.measureInWindow((_x, y) => {
+      (list as unknown as HostView).measureInWindow((_sx, top) => list.scrollTo({ y: Math.max(0, offset.current + y - top - 120), animated: true }));
+    });
+  }, []);
   return (
+    <ScrollToContext.Provider value={scrollTo}>
     <ScrollView
+      ref={scroller}
+      onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={32}
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 56, flexGrow: 1 }}
       keyboardShouldPersistTaps="handled"
@@ -69,6 +88,7 @@ export function Screen({ children, refreshing, onRefresh, animate = true }: { ch
           ))
         : children}
     </ScrollView>
+    </ScrollToContext.Provider>
   );
 }
 

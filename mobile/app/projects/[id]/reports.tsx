@@ -38,7 +38,7 @@ function periodLabel(mode: PeriodMode, from: string, to: string) {
 /** The website's period report (shared code), with a PDF to share from the phone. */
 export default function Reports() {
   // "Owed to workers" and "Unpaid bills" open the Dues screen.
-  const navigation = useNavigation<{ navigate: (screen: string, params?: { show: string }) => void }>();
+  const navigation = useNavigation<{ navigate: (screen: string, params?: { show: string; only?: string }) => void }>();
   const id = useProjectId();
   const { data: saved, error, refreshing, onRefresh } = useProjectData(id);
   const loaded = useMemo(() => saved && { project: saved.project, data: buildReportData(saved.project, saved.records) }, [saved]);
@@ -98,8 +98,8 @@ export default function Reports() {
         <StatTile label="Transport" value={formatINR(t.transport)} />
         <StatTile label="Total spent" value={formatINR(t.spent)} />
         <StatTile label="Paid out" value={formatINR(t.paid)} />
-        <StatTile label="Owed to workers" value={formatINR(t.due)} hint={`as of ${formatDate(report.duesAsOf)}`} critical={t.due > 0} onPress={() => navigation.navigate("dues", { show: "workers" })} />
-        <StatTile label="Unpaid bills" value={formatINR(t.billsDue)} hint={mode === "total" ? undefined : "On bills from this period"} critical={t.billsDue > 0} onPress={() => navigation.navigate("dues", { show: "bills" })} />
+        <StatTile label="Owed to workers" value={formatINR(t.due)} hint={`as of ${formatDate(report.duesAsOf)}`} critical={t.due > 0} onPress={() => navigation.navigate("dues", { show: "workers", only: undefined })} />
+        <StatTile label="Unpaid bills" value={formatINR(t.billsDue)} hint={mode === "total" ? undefined : "On bills from this period"} critical={t.billsDue > 0} onPress={() => navigation.navigate("dues", { show: "bills", only: undefined })} />
       </TileGrid>
       <Button label="Share PDF report" icon={<FileDown size={17} color="#fff" />} busy={sharing === "report"} onPress={() => share("report", () => sharePeriodReportPdf(report, loaded.project.name, label))} />
       <Card title="Share lists as PDF">

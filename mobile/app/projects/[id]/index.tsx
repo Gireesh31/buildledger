@@ -13,7 +13,7 @@ import { Card, Empty, Loading, Message, Screen, StatTile, TileGrid } from "../..
 export default function Overview() {
   const id = useProjectId();
   // The "Owed to workers" and "Unpaid bills" tiles open the Dues screen on that list.
-  const navigation = useNavigation<{ navigate: (screen: string, params?: { show: string }) => void }>();
+  const navigation = useNavigation<{ navigate: (screen: string, params?: { show: string; only?: string }) => void }>();
   const { data, error, refreshing, onRefresh } = useProjectData(id);
   const ledger = useMemo(() => data && computeLedger({ project: data.project, ...data.records }), [data]);
   if (!data || !ledger) return error ? <Screen onRefresh={onRefresh}><Message text={error} /></Screen> : <Loading />;
@@ -46,14 +46,14 @@ export default function Overview() {
           label="Owed to workers"
           value={formatINR(ledger.workerDueTotal)}
           critical={ledger.workerDueTotal > 0}
-          onPress={() => navigation.navigate("dues", { show: "workers" })}
+          onPress={() => navigation.navigate("dues", { show: "workers", only: undefined })}
         />
         <StatTile
           label="Unpaid bills"
           value={formatINR(ledger.billsDue)}
           hint={`${ledger.billsDueCount} bill${ledger.billsDueCount === 1 ? "" : "s"}`}
           critical={ledger.billsDue > 0}
-          onPress={() => navigation.navigate("dues", { show: "bills" })}
+          onPress={() => navigation.navigate("dues", { show: "bills", only: undefined })}
         />
       </TileGrid>
 

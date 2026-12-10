@@ -10,6 +10,8 @@ type WorkerDue = ReturnType<typeof computeLedger>["workerDues"][number];
 export type DueBill = UnpaidBill & { projectId: string; projectName?: string };
 export type DueWorker = WorkerDue & { projectId: string; projectName?: string };
 export type DuesShow = "bills" | "workers";
+/** Opened from the Materials or Transport page: only that page's bills. */
+export type DuesOnly = "materials" | "transport";
 
 /**
  * The two Dues lists, one at a time behind two tabs: every bill not fully paid with its balance, and every worker
@@ -22,6 +24,7 @@ export function DuesLists({
   owed,
   billsTotal,
   workersTotal,
+  only,
 }: {
   show: DuesShow;
   /** The page itself, without "?show=". */
@@ -30,6 +33,8 @@ export function DuesLists({
   owed: DueWorker[];
   billsTotal: number;
   workersTotal: number;
+  /** Only the bills of this page (no tabs), with a link to every due. */
+  only?: DuesOnly;
 }) {
   const tradeField = getCollection("workers").fields.find((f) => f.name === "trade")!;
 
@@ -53,13 +58,25 @@ export function DuesLists({
 
   return (
     <>
+      {only ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-foreground/10 bg-surface px-4 py-3">
+          <div>
+            <p className="text-sm font-medium text-foreground/60">{only === "materials" ? "Outstanding due on materials" : "Outstanding due on transport"}</p>
+            <p className="text-xl font-semibold tabular-nums text-critical">{formatINR(billsTotal)}</p>
+          </div>
+          <Link href={`${tabHref}?show=bills`} className="text-sm font-medium text-brand hover:underline">
+            See all dues
+          </Link>
+        </div>
+      ) : (
       <div className="flex gap-3">
         {tab("bills", "Unpaid bills", billsTotal, bills.length)}
         {tab("workers", "Owed to workers", workersTotal, owed.length)}
       </div>
+      )}
 
       {show === "bills" ? (
-        <Card title="Unpaid bills" action={<span className="text-sm font-semibold text-critical tabular-nums">{formatINR(billsTotal)}</span>}>
+        <Card title={only === "materials" ? "Unpaid material bills" : only === "transport" ? "Unpaid transport bills" : "Unpaid bills"} action={<span className="text-sm font-semibold text-critical tabular-nums">{formatINR(billsTotal)}</span>}>
           {bills.length === 0 ? (
             <EmptyState>Every bill is paid.</EmptyState>
           ) : (

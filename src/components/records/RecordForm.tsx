@@ -1,7 +1,7 @@
 "use client";
 
 import { Banknote, CalendarClock, CircleAlert, CircleCheck, FileText, IndianRupee, Landmark, List, Pencil, Plus, Smartphone, Trash2, type LucideIcon } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { FormMessage, sendJson } from "@/components/auth/form";
 import { buttonClass, inputClass } from "@/components/ui/primitives";
 import {
@@ -24,6 +24,7 @@ import {
 } from "@/lib/collections";
 import { catalogs, type Catalog, type CatalogName } from "@/lib/catalogs";
 import { formatDate, formatINR, todayISO } from "@/lib/format";
+import { fieldForMessage, formProblem } from "@/lib/form-check";
 import { tidyNumberText } from "@/lib/spoken-number";
 import type { AttachmentKind, LedgerRecord } from "@/lib/types";
 import { AttachmentPicker } from "./AttachmentPicker";
@@ -88,11 +89,24 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
   const [files, setFiles] = useState<File[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A box that's missing or wrong: its message is shown right under that box.
+  const [problem, setProblem] = useState<{ item: number; field: string; message: string } | null>(null);
+  // "Other" typed in place of the list: its problem shows at the list's box.
+  const problemAt = (itemIndex: number, name: string) =>
+    problem && problem.item === itemIndex && (problem.field === name || otherText.get(name)?.name === problem.field) ? problem.message : undefined;
+  // Bring the box with the problem into view, with the cursor in it.
+  useEffect(() => {
+    if (!problem) return;
+    const spot = document.querySelector<HTMLElement>(`[data-item="${problem.item}"] [data-spot="${problem.field}"], [data-item="${problem.item}"] [data-spot-other="${problem.field}"]`);
+    spot?.scrollIntoView({ block: "center", behavior: "smooth" });
+    spot?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea")?.focus({ preventScroll: true });
+  }, [problem]);
 
   const updateItem = (index: number, change: (current: Values) => Values) =>
     setItems((list) => list.map((item, i) => (i === index ? change(item) : item)));
 
   function set(name: string, value: string, index = active) {
+    if (problem?.item === index) setProblem(null);
     updateItem(index, (current) => {
       const next = withFormChange(current, name, value);
       // Choosing a material from the list fills in its usual unit (cement → bag, steel → ton …).
@@ -146,8 +160,18 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setPending(true);
     setError(null);
+    setProblem(null);
+    // Checked here first, so a missing or wrong box is pointed out where it is.
+    for (let i = 0; i < items.length; i++) {
+      const found = formProblem(def, items[i], record !== undefined);
+      if (found) {
+        setActive(i);
+        setProblem({ item: i, ...found });
+        return;
+      }
+    }
+    setPending(true);
 
     const base = `/api/projects/${projectId}/records/${collection}`;
     let firstSavedId: string | undefined;
@@ -159,7 +183,9 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
       if (!result.ok) {
         setItems((list) => list.slice(i));
         setActive(0);
-        setError(items.length > 1 ? `Item ${i + 1}: ${result.error}${i > 0 ? ` (the ${i} item${i === 1 ? "" : "s"} before it were saved)` : ""}` : result.error);
+        const field = fieldForMessage(def, item, record !== undefined, result.error);
+        if (field) setProblem({ item: 0, field, message: result.error });
+        if (!field || i > 0) setError(items.length > 1 ? `Item ${i + 1}: ${result.error}${i > 0 ? ` (the ${i} item${i === 1 ? "" : "s"} before it were saved)` : ""}` : result.error);
         setPending(false);
         if (i > 0) onSaved?.();
         return;
@@ -187,11 +213,12 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
   }
 
   return (
-    <form onSubmit={handleSubmit} className="animate-scale-in flex flex-col gap-4 rounded-xl border border-foreground/[0.09] bg-surface p-5 shadow-sm">
+    <form onSubmit={handleSubmit} noValidate className="animate-scale-in flex flex-col gap-4 rounded-xl border border-foreground/[0.09] bg-surface p-5 shadow-sm">
       <h3 className="text-sm font-semibold">{record ? `Edit ${def.singular.toLowerCase()}` : `New ${def.singular.toLowerCase()}`}</h3>
       {error && <FormMessage tone="error">{error}</FormMessage>}
 
-      {catalog && (
+      {/* Pictures are for adding; editing an entry shows just its form. */}
+      {catalog && !record && (
         <CatalogPicker
           catalog={catalogs[catalog]}
           items={items}
@@ -207,6 +234,7 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
         return (
           <div
             key={itemIndex}
+            data-item={itemIndex}
             onFocusCapture={() => setActive(itemIndex)}
             onPointerDownCapture={() => setActive(itemIndex)}
             className={
@@ -245,7 +273,15 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
                 <div
                   className={`grid gap-x-4 gap-y-3 sm:grid-cols-2 ${COLUMNS[fields.filter((f) => f.kind !== "radio" && f.kind !== "textarea" && f.kind !== "payments").length] ?? "lg:grid-cols-3"}`}
                 >
-                  {fields.map((field) => {
+                  {fields.map((field) => (
+                    <FieldSpot
+                      key={field.name}
+                      name={field.name}
+                      other={otherText.get(field.name)?.name}
+                      wide={field.kind === "radio" || field.kind === "textarea" || field.kind === "payments"}
+                      message={problemAt(itemIndex, field.name)}
+                    >
+                      {(() => {
                     if (isFilledIn(field, item)) {
                       return (
                         <div key={field.name} className="flex min-w-0 flex-col gap-1.5 text-sm">
@@ -287,7 +323,9 @@ export function RecordForm({ projectId, collection, record, refOptions, attachme
                     ) : (
                       plain(field)
                     );
-                  })}
+                      })()}
+                    </FieldSpot>
+                  ))}
                 </div>
               </section>
             ))}
@@ -515,6 +553,31 @@ function PaymentRowsInput({ value, status, modes, onChange }: { value: string; s
         </p>
       ) : null}
     </fieldset>
+  );
+}
+
+/**
+ * One box on the form, with what's missing or wrong shown right under it as a red bubble pointing at it, and the
+ * box itself outlined in red until it's changed.
+ */
+function FieldSpot({ name, other, wide, message, children }: { name: string; other?: string; wide: boolean; message?: string; children: ReactNode }) {
+  return (
+    <div
+      data-spot={name}
+      data-spot-other={other}
+      className={`relative flex min-w-0 flex-col ${wide ? "col-span-full" : ""} ${message ? "[&_input]:border-critical [&_select]:border-critical [&_textarea]:border-critical" : ""}`}
+    >
+      {children}
+      {message && (
+        <p
+          role="alert"
+          className="animate-fade-up relative mt-2.5 flex items-start gap-1.5 self-start rounded-lg bg-critical px-3 py-2 text-xs font-medium text-white shadow-card before:absolute before:-top-1 before:left-4 before:h-2.5 before:w-2.5 before:rotate-45 before:bg-critical"
+        >
+          <CircleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          {message}
+        </p>
+      )}
+    </div>
   );
 }
 

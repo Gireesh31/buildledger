@@ -6,7 +6,7 @@ import { StatTile, TileGrid } from "../../../src/ui";
 
 export default function Transport() {
   // "Outstanding due" opens the Dues screen on the unpaid bills.
-  const navigation = useNavigation<{ navigate: (screen: string, params?: { show: string }) => void }>();
+  const navigation = useNavigation<{ navigate: (screen: string, params?: { show: string; only: string }) => void }>();
   return (
     <EntryPage
       collection="transport"
@@ -18,7 +18,7 @@ export default function Transport() {
         return (
           <TileGrid>
             <StatTile label="Transport cost" value={formatINR(addMoney(records.map((r) => Number(r.amount) || 0)))} />
-            <StatTile label="Outstanding due" onPress={() => navigation.navigate("dues", { show: "bills" })} value={formatINR(due.amount)} hint={due.count > 0 ? `${due.count} unpaid bill${due.count === 1 ? "" : "s"}` : "No unpaid bills"} critical={due.amount > 0} />
+            <StatTile label="Outstanding due" onPress={() => navigation.navigate("dues", { show: "bills", only: "transport" })} value={formatINR(due.amount)} hint={due.count > 0 ? `${due.count} unpaid bill${due.count === 1 ? "" : "s"}` : "No unpaid bills"} critical={due.amount > 0} />
             <StatTile label="Hours hired" value={formatNumber(hours)} hint="Per-hour vehicles only" />
             <StatTile label="Entries" value={String(records.length)} />
           </TileGrid>

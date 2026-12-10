@@ -44,7 +44,7 @@ export default async function MaterialsPage({ params, searchParams }: PageProps<
           icon={AlertCircle}
           accent="rose"
           label="Outstanding due"
-          href={`/projects/${projectId}/dues?show=bills`}
+          href={`/projects/${projectId}/dues?show=bills&only=materials`}
           value={formatINR(due.amount)}
           hint={due.count > 0 ? `${due.count} bill${due.count === 1 ? "" : "s"} not fully paid` : "No unpaid bills"}
           tone={due.amount > 0 ? "critical" : undefined}

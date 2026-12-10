@@ -12,6 +12,8 @@ type WorkerDue = ReturnType<typeof computeLedger>["workerDues"][number];
 export type DueBill = UnpaidBill & { projectId: string; projectName?: string };
 export type DueWorker = WorkerDue & { projectId: string; projectName?: string };
 export type DuesShow = "bills" | "workers";
+/** Opened from the Materials or Transport screen: only that screen's bills. */
+export type DuesOnly = "materials" | "transport";
 
 /**
  * The two Dues lists behind two tabs, as on the website: every bill not fully paid with its balance, and every
@@ -26,6 +28,8 @@ export function DuesView({
   workersTotal,
   onOpenBill,
   onOpenWorker,
+  only,
+  onSeeAll,
 }: {
   show: DuesShow;
   onShow: (show: DuesShow) => void;
@@ -35,6 +39,9 @@ export function DuesView({
   workersTotal: number;
   onOpenBill: (bill: DueBill) => void;
   onOpenWorker: (worker: DueWorker) => void;
+  /** Only the bills of that screen (no tabs), with "See all dues" (`onSeeAll`). */
+  only?: DuesOnly;
+  onSeeAll?: () => void;
 }) {
   const tradeField = getCollection("workers").fields.find((f) => f.name === "trade")!;
 
@@ -81,13 +88,27 @@ export function DuesView({
 
   return (
     <>
-      <View style={{ flexDirection: "row", gap: 10 }} accessibilityRole="tablist">
-        {tab("bills", "Unpaid bills", billsTotal, bills.length)}
-        {tab("workers", "Owed to workers", workersTotal, owed.length)}
-      </View>
+      {only ? (
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 13, fontWeight: "600", color: colors.muted }}>{only === "materials" ? "Outstanding due on materials" : "Outstanding due on transport"}</Text>
+            <Text style={{ fontSize: 19, fontWeight: "700", color: colors.critical }}>{formatINR(billsTotal)}</Text>
+          </View>
+          {onSeeAll ? (
+            <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="button">
+              <Text style={{ color: colors.brand, fontWeight: "600" }}>See all dues</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : (
+        <View style={{ flexDirection: "row", gap: 10 }} accessibilityRole="tablist">
+          {tab("bills", "Unpaid bills", billsTotal, bills.length)}
+          {tab("workers", "Owed to workers", workersTotal, owed.length)}
+        </View>
+      )}
 
       {show === "bills" ? (
-        <Card title="Unpaid bills">
+        <Card title={only === "materials" ? "Unpaid material bills" : only === "transport" ? "Unpaid transport bills" : "Unpaid bills"}>
           {bills.length === 0 ? (
             <Empty text="Every bill is paid." />
           ) : (
